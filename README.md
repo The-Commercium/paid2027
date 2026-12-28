@@ -1,0 +1,43 @@
+# Paid 2027
+
+Print the receipt before you can afford it.
+
+Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
+
+## How it works
+
+| File | What it does |
+|---|---|
+| `app/till.tsx` | The till: the link, the typed form, the receipts |
+| `app/receipt.ts` | Draws the receipt once, on a canvas. The screen, the download, the wallpaper and the print sheets all use that drawing |
+| `app/pack.ts` | Builds the pack in the browser: PNGs, wallpapers, A4 and US Letter PDFs in one zip |
+| `app/api/price` | Opens the page with [Context.dev](https://context.dev) and returns name, price, currency and picture |
+| `app/api/image` | Passes a product picture through, only for addresses this server signed |
+| `app/api/checkout`, `app/api/unlock` | Stripe Checkout, and a signed pass for the browser that paid |
+| `lib/plan.ts` | The sums. Money is kept in whole pennies; payments always add up to the price |
+| `lib/print.ts` | Atkinson dithering, so a product photo looks like thermal print |
+| `lib/guard.ts` | Which addresses may be read, signatures, limits |
+
+There is no database and no account. Receipts stay in the visitor's browser.
+
+## Run it
+
+Node 22.18 or later.
+
+```sh
+npm install
+npm test
+npm run dev        # http://localhost:3027
+```
+
+It runs with no keys: prices then come through Context.dev's small free allowance, and the pack shows as not on sale. Copy `.env.example` to `.env.local` to set them.
+
+## Deploy
+
+Hosted on AWS Amplify Gen 3.
+
+```sh
+aws amplifygen3 deploy
+```
+
+MIT licence.

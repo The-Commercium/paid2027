@@ -1,0 +1,203 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
+import { dither } from '@/lib/print';
+import { draw, load, png, wallpaper, type Fonts } from './receipt';
+
+const KEEP = 'paid2027';
+const MAX = 12;
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'TRY', 'CAD', 'AUD', 'JPY', 'INR', 'BRL', 'CHF', 'SEK', 'PLN'];
+const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: 'sample receipt', minor: 320_000, currency: 'GBP', due: '2027-10-04' };
+
+type Draft = { name: string; price: string; currency: string; due: string; store: string; picture?: string };
+const blank = (currency: string): Draft => ({ name: '', price: '', currency, due: '2027-12-31', store: '' });
+
+// Pictures become 1-bit prints at the width of a real print head.
+async function toPrint(src: string): Promise<string> {
+  const i = await load(src);
+  const w = 328, h = Math.max(60, Math.min(300, Math.round((w * i.naturalHeight) / i.naturalWidth)));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  const k = Math.min(w / i.naturalWidth, h / i.naturalHeight);
+  x.drawImage(i, (w - i.naturalWidth * k) / 2, (h - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k);
+  const px = x.getImageData(0, 0, w, h);
+  px.data.set(dither(px.data, w, h));
+  x.putImageData(px, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+function save(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+export default function Till({ onSale, price }: { onSale: boolean; price: string }) {
+  const [link, setLink] = useState('');
+  const [draft, setDraft] = useState<Draft>(blank('USD'));
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<'' | 'read' | 'pack' | 'pay'>('');
+  const [note, setNote] = useState('');
+  const [wishes, setWishes] = useState<Wish[]>([]);
+  const [at, setAt] = useState(0);
+  const [pass, setPass] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(0);
+  const slot = useRef<HTMLDivElement>(null);
+  const ready = useRef(false);
+
+  const fonts = useCallback((): Fonts => {
+    const s = getComputedStyle(document.documentElement);
+    return { mono: s.getPropertyValue('--mono'), stamp: s.getPropertyValue('--stamp') };
+  }, []);
+  const shown = wishes[at] ?? SAMPLE;
+  const locked = wishes.length >= 1 && !pass;
+  const full = wishes.length >= MAX;
+
+  useEffect(() => {
+    const region = new Intl.Locale(navigator.language).region ?? '';
+    const guess = ({ GB: 'GBP', TR: 'TRY', CA: 'CAD', AU: 'AUD', JP: 'JPY', IN: 'INR', BR: 'BRL', CH: 'CHF', SE: 'SEK', PL: 'PLN' } as Record<string, string>)[region] ?? (/^(DE|FR|IT|ES|NL|IE|AT|BE|PT|FI|GR)$/.test(region) ? 'EUR' : 'USD');
+    setDraft(blank(guess));
+    try {
+      const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
+      if (Array.isArray(k.wishes)) { setWishes(k.wishes); setAt(Math.max(0, k.wishes.length - 1)); }
+      if (k.pass) fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ pass: k.pass }) }).then((r) => r.json()).then((r) => r.ok && setPass(k.pass)).catch(() => setPass(k.pass));
+    } catch { /* a broken store starts empty */ }
+    const session = new URLSearchParams(location.search).get('paid');
+    if (session) {
+      history.replaceState(null, '', '/');
+      fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ session }) }).then((r) => r.json()).then((r) => {
+        if (r.pass) { setPass(r.pass); setNote('Paid. Eleven more receipts are yours.'); } else setNote('The payment is not confirmed yet. Reload this page in a minute.');
+      }).catch(() => setNote('The payment could not be checked. Reload this page in a minute.'));
+    }
+    ready.current = true;
+  }, []);
+  useEffect(() => { if (ready.current) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass })); } catch { /* private window */ } }, [wishes, pass]);
+
+  useEffect(() => {
+    let live = true;
+    document.fonts.ready.then(async () => {
+      const f = fonts();
+      await Promise.all([document.fonts.load(`700 20px ${f.mono}`), document.fonts.load(`400 20px ${f.mono}`), document.fonts.load(`400 40px ${f.stamp}`)]);
+      const c = await draw(shown, f, Math.min(3, Math.ceil(devicePixelRatio || 1) + 1), new Date());
+      if (!live || !slot.current) return;
+      c.setAttribute('role', 'img');
+      const p = plan(shown.minor, weeksUntil(shown.due, new Date()));
+      c.setAttribute('aria-label', `Receipt dated ${shown.due}. ${shown.name}. Total ${money(shown.minor, shown.currency)}, paid. ${money(p.weekly, shown.currency)} a week.`);
+      slot.current.replaceChildren(c);
+    });
+    return () => { live = false; };
+  }, [shown, fonts, printing]);
+
+  async function read() {
+    if (busy) return;
+    if (locked) { document.getElementById('pack')?.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (!link.trim()) { setOpen(true); setNote('Type what you want and what it costs.'); return; }
+    setBusy('read'); setNote('');
+    try {
+      const r = await fetch('/api/price', { method: 'POST', body: JSON.stringify({ url: link }) });
+      const f = await r.json();
+      const currency = f.currency ?? draft.currency;
+      const picture = f.image ? await toPrint(f.image).catch(() => undefined) : undefined;
+      const next: Draft = { ...draft, name: f.name ?? '', price: f.price ? String(f.price) : '', currency, store: f.store ?? '', picture };
+      setDraft(next);
+      if (f.name && f.price) { ring(next); return; }
+      setOpen(true);
+      setNote(f.error ?? (f.name ? 'The page shows no price. Type it in.' : 'Nothing for sale on that page. Type the name and price yourself.'));
+    } catch { setOpen(true); setNote('No connection. Type the name and price yourself.'); } finally { setBusy(''); }
+  }
+
+  function ring(d: Draft) {
+    const amount = readAmount(d.price);
+    if (!d.name.trim() || !amount) { setNote('A receipt needs a name and a price.'); return; }
+    if (d.due <= new Date().toISOString().slice(0, 10)) { setNote('Pick a day that has not happened yet.'); return; }
+    const w: Wish = { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture };
+    setWishes((all) => { setAt(all.length); return [...all, w]; });
+    setPrinting((n) => n + 1); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
+  }
+
+  function change(patch: Partial<Wish>) { setWishes((all) => all.map((w, i) => (i === at ? { ...w, ...patch } : w))); }
+  async function download(kind: 'receipt' | 'wallpaper') {
+    const c = await draw(shown, fonts(), 3, new Date());
+    save(await png(kind === 'receipt' ? c : wallpaper(c)), `paid-2027-${kind}.png`);
+  }
+  async function downloadPack() {
+    setBusy('pack');
+    try { const { pack } = await import('./pack'); save(await pack(wishes, fonts(), new Date()), 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
+  }
+  async function buy() {
+    setBusy('pay');
+    try { const r = await (await fetch('/api/checkout', { method: 'POST' })).json(); if (r.url) { location.href = r.url; return; } setNote(r.error); } catch { setNote('No connection. Nothing was charged.'); }
+    setBusy('');
+  }
+
+  const real = wishes.length > 0;
+  return (
+    <main>
+      <section className="till">
+        <h1>Print the receipt before you can afford it.</h1>
+        <form className="screen" onSubmit={(e) => { e.preventDefault(); read(); }}>
+          <label htmlFor="link">Paste a link to something you want in 2027</label>
+          <div className="keys">
+            <input id="link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="shop.com/that-thing" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={full} />
+            <button disabled={busy === 'read' || full}>{busy === 'read' ? 'Reading' : 'Print'}</button>
+          </div>
+          <p className="note" role="status">{busy === 'read' ? 'Opening the page and looking for the price.' : full ? 'Twelve receipts. The roll is full.' : note || 'No link? '}{!note && !busy && !full && <button type="button" className="text" onClick={() => setOpen(true)}>Type it yourself</button>}</p>
+        </form>
+        {open && (
+          <form className="by-hand" onSubmit={(e) => { e.preventDefault(); if (locked) document.getElementById('pack')?.scrollIntoView({ behavior: 'smooth' }); else ring(draft); }}>
+            <label>What is it?<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={140} autoFocus /></label>
+            <label>Price<input value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} inputMode="decimal" /></label>
+            <label>Currency<select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })}>{[...new Set([draft.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label>Paid by<input type="date" value={draft.due} min="2027-01-01" max="2027-12-31" onChange={(e) => setDraft({ ...draft, due: e.target.value })} /></label>
+            <button>Print</button>
+          </form>
+        )}
+        <div className="slot" aria-hidden="true" />
+      </section>
+
+      <section className="paper" key={`${shown.id}-${printing}`}>
+        <div className={printing ? 'feed' : ''} ref={slot} />
+      </section>
+
+      <section className="counter">
+        {real ? (
+          <>
+            {wishes.length > 1 && <nav aria-label="Your receipts">{wishes.map((w, i) => <button key={w.id} aria-current={i === at} onClick={() => setAt(i)}>{i + 1}</button>)}</nav>}
+            <div className="edit">
+              <label>Paid by<input type="date" value={shown.due} min="2027-01-01" max="2027-12-31" onChange={(e) => e.target.value && change({ due: e.target.value })} /></label>
+              <button className="text" onClick={() => { setWishes((all) => all.filter((_, i) => i !== at)); setAt(Math.max(0, at - 1)); }}>Tear it up</button>
+            </div>
+            <div className="take">
+              <button onClick={() => download('receipt')}>Save receipt</button>
+              <button onClick={() => download('wallpaper')}>Save phone wallpaper</button>
+            </div>
+          </>
+        ) : <p>This one is a sample. The price, the date and the weekly amount on yours will be real.</p>}
+      </section>
+
+      <section className="pack" id="pack">
+        {pass ? (
+          <>
+            <h2>{wishes.length} of {MAX} printed</h2>
+            {totals(wishes, new Date()).map((t) => <p className="sum" key={t.currency}><span>All of it</span><b>{money(t.minor, t.currency)}</b><span>This week</span><b>{money(t.weekly, t.currency)}</b></p>)}
+            <button onClick={downloadPack} disabled={!real || busy === 'pack'}>{busy === 'pack' ? 'Packing' : 'Save everything'}</button>
+          </>
+        ) : (
+          <>
+            <h2>The first receipt is free. The whole year is {price}.</h2>
+            <ul>
+              <li>Twelve receipts, one for each thing you want</li>
+              <li>Print sheets at real receipt size, for A4 and US Letter</li>
+              <li>A phone wallpaper of every receipt</li>
+              <li>One total: what the year costs, and what to put aside each week</li>
+            </ul>
+            <button onClick={buy} disabled={!onSale || busy === 'pay'}>{onSale ? `Get the pack, ${price}` : 'On sale soon'}</button>
+            <p>One payment. No account, no subscription.</p>
+          </>
+        )}
+      </section>
+      <footer><p>Your receipts stay in this browser. Prices come from the page you paste and can change there.</p><a href="/terms">Terms, refunds and privacy</a></footer>
+    </main>
+  );
+}

@@ -1,0 +1,129 @@
+// The receipt is drawn once, on a canvas. The screen, the download, the wallpaper and the print sheet all use this drawing.
+import { money, plan, weeksUntil, type Wish } from '@/lib/plan';
+import { random, seed, wrap } from '@/lib/print';
+
+export const W = 380;
+const PAD = 26;
+const COLS = 32; // at 17 px
+const BOLD_COLS = 30; // at 18 px bold
+const SITE = process.env.NEXT_PUBLIC_SITE_NAME; // printed at the foot once the address is ours
+const INK = '#26282b';
+const RED = '#d21f2b';
+
+export type Fonts = { mono: string; stamp: string };
+type Line = (c: CanvasRenderingContext2D, y: number) => void;
+
+const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
+
+export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date, stamped = true): Promise<HTMLCanvasElement> {
+  const lines: [number, Line][] = [];
+  const add = (h: number, f: Line = () => {}) => lines.push([h, f]);
+  const row = (a: string, b = '', size = 17, weight = '400') => add(size * 1.42, (c, y) => {
+    c.font = `${weight} ${size}px ${fonts.mono}`;
+    c.textAlign = 'left'; c.fillText(a, PAD, y + size);
+    if (b) { c.textAlign = 'right'; c.fillText(b, W - PAD, y + size); }
+  });
+  const mid = (s: string, size = 17, weight = '400', track = 0) => add(size * 1.42, (c, y) => {
+    c.font = `${weight} ${size}px ${fonts.mono}`; c.textAlign = 'center'; c.letterSpacing = `${track}px`;
+    c.fillText(s, W / 2 + track / 2, y + size); c.letterSpacing = '0px';
+  });
+  const rule = () => add(20, (c, y) => {
+    c.save(); c.setLineDash([5, 4]); c.lineWidth = 1.4; c.strokeStyle = INK; c.beginPath(); c.moveTo(PAD, y + 10); c.lineTo(W - PAD, y + 10); c.stroke(); c.restore();
+  });
+
+  const n = seed(`${wish.name}${wish.minor}${wish.due}`);
+  const rnd = random(n);
+  const weeks = weeksUntil(wish.due, today);
+  const p = plan(wish.minor, weeks);
+  const total = money(wish.minor, wish.currency);
+  const picture = wish.picture ? await load(wish.picture).catch(() => null) : null;
+
+  add(26);
+  mid('PAID 2027', 34, '700', 3);
+  mid('the till for next year', 15);
+  add(8);
+  row(day(wish.due), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
+  row('RECEIPT', `#${String(n % 1_000_000).padStart(6, '0')}`);
+  rule();
+  if (picture) {
+    const w = W - PAD * 2;
+    const h = (w * picture.height) / picture.width;
+    add(h + 12, (c, y) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(picture, PAD, y + 4, w, h); c.restore(); });
+  }
+  for (const l of wrap(wish.name.toUpperCase(), BOLD_COLS, 4)) row(l, '', 18, '700');
+  if (wish.store) row(wish.store.slice(0, COLS));
+  row('1 x', total);
+  rule();
+  row('TOTAL', total, total.length > 13 ? 22 : 27, '700');
+  row('PAID IN CASH', total);
+  row('STILL OWED', money(0, wish.currency));
+  rule();
+  mid('HOW YOU DID IT', 15, '700', 1);
+  const even = p.last === p.weekly;
+  row(`${even ? p.count : p.count - 1} x a week`, money(p.weekly, wish.currency), 20, '700');
+  if (!even) row('last week', money(p.last, wish.currency));
+  rule();
+  add(58, (c, y) => {
+    c.fillStyle = INK;
+    for (let x = PAD + 18; x < W - PAD - 18;) { const bar = 1 + Math.floor(rnd() * 3.4); c.fillRect(x, y + 6, bar, 46); x += bar + 1 + Math.floor(rnd() * 3); }
+  });
+  mid('THANK YOU, LAST YEAR’S YOU', 15);
+  if (SITE) mid(SITE, 15);
+  add(stamped ? 128 : 30); // room for the stamp
+
+  const H = Math.ceil(lines.reduce((s, [h]) => s + h, 0));
+  const canvas = document.createElement('canvas');
+  canvas.width = W * scale; canvas.height = H * scale;
+  const c = canvas.getContext('2d')!;
+  c.scale(scale, scale);
+  // Paper with a torn foot.
+  c.fillStyle = '#fbfbf8';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, H - 7);
+  for (let i = 0, k = 38; i < k; i++) c.lineTo(W - ((i + 0.5) * W) / k, H - (i % 2 ? 7 : 0));
+  c.lineTo(0, H - 7); c.closePath(); c.fill(); c.clip();
+  c.fillStyle = INK; c.textBaseline = 'alphabetic';
+  let y = 0, stampAt = 0;
+  for (const [h, f] of lines) { c.fillStyle = INK; f(c, y); y += h; }
+  stampAt = H - 158;
+  // A tired print head: faint bands across the paper.
+  c.globalCompositeOperation = 'screen';
+  for (let b = 0; b < H; b += 3 + rnd() * 9) { c.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.17})`; c.fillRect(0, b, W, 1 + rnd() * 2); }
+  c.globalCompositeOperation = 'multiply';
+  if (stamped) c.drawImage(stamp(fonts, wish.due.slice(0, 4), rnd), W / 2 - 112, stampAt, 238, 150);
+  return canvas;
+}
+
+function stamp(fonts: Fonts, year: string, rnd: () => number): HTMLCanvasElement {
+  const s = document.createElement('canvas');
+  s.width = 760; s.height = 480;
+  const c = s.getContext('2d')!;
+  c.translate(380, 240); c.rotate(-0.2); c.globalAlpha = 0.9;
+  c.strokeStyle = c.fillStyle = RED; c.textAlign = 'center';
+  c.lineWidth = 15; c.beginPath(); c.roundRect(-290, -128, 580, 256, 26); c.stroke();
+  c.lineWidth = 5; c.beginPath(); c.roundRect(-268, -106, 536, 212, 14); c.stroke();
+  c.font = `400 168px ${fonts.stamp}`; c.fillText('PAID', 0, 40);
+  c.font = `400 54px ${fonts.stamp}`; c.letterSpacing = '26px'; c.fillText(year, 13, 92);
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 900; i++) { c.globalAlpha = 0.25 + rnd() * 0.7; c.beginPath(); c.arc(-320 + rnd() * 640, -160 + rnd() * 320, 0.6 + rnd() * 3.4, 0, 7); c.fill(); }
+  return s;
+}
+
+export function load(src: string): Promise<HTMLImageElement> {
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('picture')); i.src = src; });
+}
+
+export function wallpaper(receipt: HTMLCanvasElement): HTMLCanvasElement {
+  const s = document.createElement('canvas');
+  s.width = 1290; s.height = 2796;
+  const c = s.getContext('2d')!;
+  c.fillStyle = '#c9cdd0'; c.fillRect(0, 0, s.width, s.height);
+  // The clock stays free at the top, the buttons at the bottom.
+  const k = Math.min(900 / receipt.width, 1840 / receipt.height);
+  const w = receipt.width * k, h = receipt.height * k;
+  c.translate(645, 1610); c.rotate(-0.035);
+  c.shadowColor = 'rgba(20,24,28,.35)'; c.shadowBlur = 60; c.shadowOffsetY = 26;
+  c.drawImage(receipt, -w / 2, -h / 2, w, h);
+  return s;
+}
+
+export const png = (c: HTMLCanvasElement): Promise<Blob> => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('png'))), 'image/png'));
