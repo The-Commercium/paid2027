@@ -1,6 +1,8 @@
 # Paid 2027
 
-Print the receipt before you can afford it.
+Print the receipt before you can afford it. Live at https://paid2027.amplify.app.
+
+Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS Amplify skill.
 
 Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
 
@@ -14,6 +16,7 @@ Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2
 | `app/api/price` | Opens the page with [Context.dev](https://context.dev) and returns name, price, currency and picture |
 | `app/api/image` | Passes a product picture through, only for addresses this server signed |
 | `app/api/checkout`, `app/api/unlock` | Stripe Checkout, and a signed pass for the browser that paid |
+| `app/app/page.tsx` | Support, privacy and terms for the iPhone app, which shows the same till |
 | `lib/plan.ts` | The sums. Money is kept in whole pennies; payments always add up to the price |
 | `lib/print.ts` | Atkinson dithering, so a product photo looks like thermal print |
 | `lib/guard.ts` | Which addresses may be read, signatures, limits |
