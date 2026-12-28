@@ -103,7 +103,7 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
       setDraft(next);
       if (f.name && f.price) { ring(next); return; }
       setOpen(true);
-      setNote(f.error ?? (f.name ? 'The page shows no price. Type it in.' : 'Nothing for sale on that page. Type the name and price yourself.'));
+      setNote(f.error ?? (f.name ? 'The page shows no single price. Type yours in.' : 'Nothing for sale on that page. Type the name and price yourself.'));
     } catch { setOpen(true); setNote('No connection. Type the name and price yourself.'); } finally { setBusy(''); }
   }
 

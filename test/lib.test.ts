@@ -48,6 +48,12 @@ test('a shelf of products is not mistaken for one product', () => {
   assert.equal(readPage(page('Snow boots | Shop', shelf), 'https://s.com').price, 39.99);
   assert.equal(readPage(page('Anything', [shelf[0]]), 'https://s.com').price, 14.99);
 });
+test('a price range is not a price', () => {
+  const page = (offers: unknown) => `<title>Baby sledges</title><script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Baby sledges', offers })}</script>`;
+  const range = readPage(page({ '@type': 'AggregateOffer', lowPrice: 14.99, highPrice: 250.57, priceCurrency: 'GBP' }), 'https://s.com');
+  assert.deepEqual([range.name, range.price], ['Baby sledges', null]);
+  assert.equal(readPage(page({ '@type': 'AggregateOffer', lowPrice: 20, highPrice: 20 }), 'https://s.com').price, 20);
+});
 test('only public web addresses are read', () => {
   for (const ok of ['https://www.apple.com/shop', 'ikea.com/gb/en/p/1', ' http://a.co ']) assert.ok(webAddress(ok), ok);
   for (const no of ['', 'hello', 'ftp://a.com', 'javascript:alert(1)', 'http://127.0.0.1', 'http://[::1]/', 'https://a:b@c.com', 'http://localhost', 'https://a.com:8443', 'http://x.internal']) assert.equal(webAddress(no), null, no);

@@ -20,7 +20,9 @@ function offer(v: unknown): { price: number; currency: string | null } | null {
   for (const o of (Array.isArray(v) ? v : [v]) as Record<string, unknown>[]) {
     if (!o || typeof o !== 'object') continue;
     const spec = (Array.isArray(o.priceSpecification) ? o.priceSpecification[0] : o.priceSpecification) as Record<string, unknown> | undefined;
-    const price = num(o.price) ?? num(o.lowPrice) ?? num(spec?.price);
+    // "From 14.99 to 250.57" is not a price.
+    const [low, high] = [num(o.lowPrice), num(o.highPrice)];
+    const price = num(o.price) ?? num(spec?.price) ?? (high && high !== low ? null : low);
     if (price) return { price, currency: code(o.priceCurrency) ?? code(spec?.priceCurrency) };
     const inner = offer(o.offers);
     if (inner) return inner;
