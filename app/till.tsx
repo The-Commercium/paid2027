@@ -9,6 +9,16 @@ const MAX = 12;
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'TRY', 'CAD', 'AUD', 'JPY', 'INR', 'BRL', 'CHF', 'SEK', 'PLN'];
 const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: 'sample receipt', minor: 320_000, currency: 'GBP', due: '2027-10-04' };
 
+// What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
+export type Read = { name?: string | null; price?: number | null; currency?: string | null; store?: string; image?: string | null; error?: string };
+export type Shell = {
+  owned: boolean; price: string | null; legal: string;
+  buy(): Promise<string>; restore(): Promise<string>;
+  read(link: string): Promise<Read>;
+  save(blob: Blob, name: string): Promise<string>;
+  remind(on: boolean): Promise<boolean>; tick(): void;
+};
+
 type Draft = { name: string; price: string; currency: string; due: string; store: string; picture?: string };
 const blank = (currency: string): Draft => ({ name: '', price: '', currency, due: '2027-12-31', store: '' });
 
@@ -33,7 +43,7 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-export default function Till({ onSale, price }: { onSale: boolean; price: string }) {
+export default function Till({ onSale, price, shell }: { onSale: boolean; price: string; shell?: Shell }) {
   const [link, setLink] = useState('');
   const [draft, setDraft] = useState<Draft>(blank('USD'));
   const [open, setOpen] = useState(false);
@@ -43,6 +53,8 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
   const [at, setAt] = useState(0);
   const [pass, setPass] = useState<string | null>(null);
   const [printing, setPrinting] = useState(0);
+  const [said, setSaid] = useState('');
+  const [remind, setRemind] = useState(false);
   const slot = useRef<HTMLDivElement>(null);
   const ready = useRef(false);
 
@@ -51,7 +63,8 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
     return { mono: s.getPropertyValue('--mono'), stamp: s.getPropertyValue('--stamp') };
   }, []);
   const shown = wishes[at] ?? SAMPLE;
-  const locked = wishes.length >= 1 && !pass;
+  const paid = shell ? shell.owned : Boolean(pass);
+  const locked = wishes.length >= 1 && !paid;
   const full = wishes.length >= MAX;
 
   useEffect(() => {
@@ -61,7 +74,8 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
     try {
       const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
       if (Array.isArray(k.wishes)) { setWishes(k.wishes); setAt(Math.max(0, k.wishes.length - 1)); }
-      if (k.pass) fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ pass: k.pass }) }).then((r) => r.json()).then((r) => r.ok && setPass(k.pass)).catch(() => setPass(k.pass));
+      if (k.remind) setRemind(true);
+      if (k.pass && !shell) fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ pass: k.pass }) }).then((r) => r.json()).then((r) => r.ok && setPass(k.pass)).catch(() => setPass(k.pass));
     } catch { /* a broken store starts empty */ }
     const session = new URLSearchParams(location.search).get('paid');
     if (session) {
@@ -72,7 +86,7 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
     }
     ready.current = true;
   }, []);
-  useEffect(() => { if (ready.current) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass })); } catch { /* private window */ } }, [wishes, pass]);
+  useEffect(() => { if (ready.current) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass, remind })); } catch { /* private window */ } }, [wishes, pass, remind]);
 
   useEffect(() => {
     let live = true;
@@ -95,8 +109,7 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
     if (!link.trim()) { setOpen(true); setNote('Type what you want and what it costs.'); return; }
     setBusy('read'); setNote('');
     try {
-      const r = await fetch('/api/price', { method: 'POST', body: JSON.stringify({ url: link }) });
-      const f = await r.json();
+      const f: Read = shell ? await shell.read(link) : await (await fetch('/api/price', { method: 'POST', body: JSON.stringify({ url: link }) })).json();
       const currency = f.currency ?? draft.currency;
       const picture = f.image ? await toPrint(f.image).catch(() => undefined) : undefined;
       const next: Draft = { ...draft, name: f.name ?? '', price: f.price ? String(f.price) : '', currency, store: f.store ?? '', picture };
@@ -113,25 +126,33 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
     if (d.due <= new Date().toISOString().slice(0, 10)) { setNote('Pick a day that has not happened yet.'); return; }
     const w: Wish = { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture };
     setWishes((all) => { setAt(all.length); return [...all, w]; });
-    setPrinting((n) => n + 1); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
+    setPrinting((n) => n + 1); shell?.tick(); setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
   }
 
   function change(patch: Partial<Wish>) { setWishes((all) => all.map((w, i) => (i === at ? { ...w, ...patch } : w))); }
   async function download(kind: 'receipt' | 'wallpaper') {
     const c = await draw(shown, fonts(), 3, new Date());
-    save(await png(kind === 'receipt' ? c : wallpaper(c)), `paid-2027-${kind}.png`);
+    const blob = await png(kind === 'receipt' ? c : wallpaper(c));
+    if (shell) setSaid(await shell.save(blob, `paid-2027-${kind}.png`)); else save(blob, `paid-2027-${kind}.png`);
   }
   async function downloadPack() {
     setBusy('pack');
-    try { const { pack } = await import('./pack'); save(await pack(wishes, fonts(), new Date()), 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
+    try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date()); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
+  }
+  async function store(what: 'buy' | 'restore') {
+    setBusy('pay'); setNote('');
+    try { setNote(await shell![what]()); } catch { setNote('The App Store did not answer. Nothing was charged.'); } finally { setBusy(''); }
   }
   async function buy() {
+    if (shell) return store('buy');
     setBusy('pay');
     try { const r = await (await fetch('/api/checkout', { method: 'POST' })).json(); if (r.url) { location.href = r.url; return; } setNote(r.error); } catch { setNote('No connection. Nothing was charged.'); }
     setBusy('');
   }
 
   const real = wishes.length > 0;
+  const aside = Math.min(shown.saved ?? 0, shown.minor);
+  const step = Math.min(plan(shown.minor, weeksUntil(shown.due, new Date())).weekly, shown.minor - aside);
   return (
     <main>
       <section className="till">
@@ -168,16 +189,24 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
               <label>Paid by<input type="date" value={shown.due} min="2027-01-01" max="2027-12-31" onChange={(e) => e.target.value && change({ due: e.target.value })} /></label>
               <button className="text" onClick={() => { setWishes((all) => all.filter((_, i) => i !== at)); setAt(Math.max(0, at - 1)); }}>Tear it up</button>
             </div>
+            <div className="aside">
+              <p><b>{money(aside, shown.currency)}</b> of {money(shown.minor, shown.currency)} put aside</p>
+              <progress value={aside} max={shown.minor} aria-label="Put aside so far" />
+              {step > 0 ? <button onClick={() => { change({ saved: aside + step }); shell?.tick(); }}>I put {money(step, shown.currency)} aside</button> : <p><b>All of it. Go and buy it.</b></p>}
+              {aside > 0 && <button className="text" onClick={() => change({ saved: 0 })}>Start again from zero</button>}
+              {shell && <label className="remind"><input type="checkbox" checked={remind} onChange={async (e) => { const on = e.target.checked; const ok = await shell.remind(on); setRemind(on && ok); setSaid(on && !ok ? 'Notifications are off for this app. Turn them on in Settings.' : ''); }} />Remind me every Monday</label>}
+            </div>
             <div className="take">
               <button onClick={() => download('receipt')}>Save receipt</button>
               <button onClick={() => download('wallpaper')}>Save phone wallpaper</button>
             </div>
+            <p className="said" role="status">{said}</p>
           </>
         ) : <p>This one is a sample. The price, the date and the weekly amount on yours will be real.</p>}
       </section>
 
       <section className="pack" id="pack">
-        {pass ? (
+        {paid ? (
           <>
             <h2>{wishes.length} of {MAX} printed</h2>
             {totals(wishes, new Date()).map((t) => <p className="sum" key={t.currency}><span>All of it</span><b>{money(t.minor, t.currency)}</b><span>This week</span><b>{money(t.weekly, t.currency)}</b></p>)}
@@ -190,14 +219,17 @@ export default function Till({ onSale, price }: { onSale: boolean; price: string
               <li>Twelve receipts, one for each thing you want</li>
               <li>Print sheets at real receipt size, for A4 and US Letter</li>
               <li>A phone wallpaper of every receipt</li>
+              {shell && <li>Everything in one file you can send or print</li>}
               <li>One total: what the year costs, and what to put aside each week</li>
             </ul>
             <button onClick={buy} disabled={!onSale || busy === 'pay'}>{onSale ? `Get the pack, ${price}` : 'On sale soon'}</button>
+            {shell && note && <p role="status">{note}</p>}
             <p>One payment. No account, no subscription.</p>
+            {shell && <button className="text" onClick={() => store('restore')} disabled={busy === 'pay'}>Restore purchase</button>}
           </>
         )}
       </section>
-      <footer><p>Your receipts stay in this browser. Prices come from the page you paste and can change there.</p><a href="/terms">Terms, refunds and privacy</a></footer>
+      <footer><p>{shell ? 'Your receipts stay on this phone.' : 'Your receipts stay in this browser.'} Prices come from the page you paste and can change there. The weekly amount is a division, not financial advice.</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>Terms, refunds and privacy</a></footer>
     </main>
   );
 }

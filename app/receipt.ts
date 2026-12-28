@@ -41,6 +41,7 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   add(26);
   mid('PAID 2027', 34, '700', 3);
   mid('the till for next year', 15);
+  mid('A PLAN, NOT PROOF OF PURCHASE', 15, '700');
   add(8);
   row(day(wish.due), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
   row('RECEIPT', `#${String(n % 1_000_000).padStart(6, '0')}`);
@@ -51,11 +52,11 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
     add(h + 12, (c, y) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(picture, PAD, y + 4, w, h); c.restore(); });
   }
   for (const l of wrap(wish.name.toUpperCase(), BOLD_COLS, 4)) row(l, '', 18, '700');
-  if (wish.store) row(wish.store.slice(0, COLS));
+  if (wish.store) row(`seen at ${wish.store}`.slice(0, COLS));
   row('1 x', total);
   rule();
   row('TOTAL', total, total.length > 13 ? 22 : 27, '700');
-  row('PAID IN CASH', total);
+  row('PAID FROM SAVINGS', total);
   row('STILL OWED', money(0, wish.currency));
   rule();
   mid('HOW YOU DID IT', 15, '700', 1);
@@ -69,7 +70,7 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   });
   mid('THANK YOU, LAST YEAR’S YOU', 15);
   if (SITE) mid(SITE, 15);
-  add(stamped ? 128 : 30); // room for the stamp
+  add(stamped ? 148 : 30); // room for the stamp
 
   const H = Math.ceil(lines.reduce((s, [h]) => s + h, 0));
   const canvas = document.createElement('canvas');

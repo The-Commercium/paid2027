@@ -7,6 +7,7 @@ export type Wish = {
   currency: string;
   due: string; // YYYY-MM-DD
   picture?: string; // the 1-bit print, as a data URL
+  saved?: number; // put aside so far, in the same unit as minor
 };
 
 export const digits = (currency: string): number =>
@@ -16,7 +17,7 @@ export const toMinor = (amount: number, currency: string): number => Math.round(
 
 export function money(minor: number, currency: string): string {
   const d = digits(currency);
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 10 ** d);
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 10 ** d);
 }
 
 export function weeksUntil(due: string, today: Date): number {
