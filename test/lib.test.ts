@@ -40,6 +40,14 @@ test('product data is preferred, sharing tags fill the gaps', () => {
   assert.equal(readPage(group, 'https://s.com').price, 120);
   assert.equal(readPage('<title>Blog</title><script type="application/ld+json">{bad</script>', 'https://s.com').price, null);
 });
+test('a shelf of products is not mistaken for one product', () => {
+  const item = (name: string, price: number) => ({ '@type': 'Product', name, offers: { price, priceCurrency: 'GBP' } });
+  const page = (title: string, data: unknown) => `<title>${title}</title><script type="application/ld+json">${JSON.stringify(data)}</script>`;
+  const shelf = [item('Baby sledge', 14.99), item('Snow boots', 39.99)];
+  assert.equal(readPage(page('Winter shop', shelf), 'https://s.com').price, null);
+  assert.equal(readPage(page('Snow boots | Shop', shelf), 'https://s.com').price, 39.99);
+  assert.equal(readPage(page('Anything', [shelf[0]]), 'https://s.com').price, 14.99);
+});
 test('only public web addresses are read', () => {
   for (const ok of ['https://www.apple.com/shop', 'ikea.com/gb/en/p/1', ' http://a.co ']) assert.ok(webAddress(ok), ok);
   for (const no of ['', 'hello', 'ftp://a.com', 'javascript:alert(1)', 'http://127.0.0.1', 'http://[::1]/', 'https://a:b@c.com', 'http://localhost', 'https://a.com:8443', 'http://x.internal']) assert.equal(webAddress(no), null, no);

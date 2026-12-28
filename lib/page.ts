@@ -33,15 +33,18 @@ const picture = (v: unknown): string | null => {
   return text(x) ?? (x && typeof x === 'object' ? text((x as Record<string, unknown>).url) ?? text((x as Record<string, unknown>).contentUrl) : null);
 };
 
+// Sizes and colours of one product carry their own names.
+const isGroup = (html: string) => /"@type"\s*:\s*"ProductGroup"/.test(html);
+
 export function readPage(html: string, url: string): Found {
   const found: Found = { name: null, price: null, currency: null, image: null };
+  const products: Found[] = [];
   for (const m of html.matchAll(/<script[^>]+type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
     let data: unknown;
     try { data = JSON.parse(m[1]!.trim()); } catch { continue; }
     for (const n of nodes(data)) {
       const o = offer(n.offers);
-      if (!o || found.price) continue;
-      Object.assign(found, { name: text(n.name) ?? found.name, price: o.price, currency: o.currency, image: picture(n.image) ?? found.image });
+      if (o) products.push({ name: text(n.name), price: o.price, currency: o.currency, image: picture(n.image) });
     }
   }
   const tags = new Map<string, string>();
@@ -52,9 +55,15 @@ export function readPage(html: string, url: string): Found {
     const key = (k?.[1] ?? k?.[2])?.toLowerCase();
     if (key && v && !tags.has(key)) tags.set(key, v[1] ?? v[2] ?? '');
   }
+  // A page that lists several things is a shelf, not a product: take the one the page is named after, or none.
+  const title = text(tags.get('og:title')) ?? text(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]);
+  const same = (a: string | null) => Boolean(a && title?.toLowerCase().includes(a.toLowerCase()));
+  const names = new Set(products.map((p) => p.name));
+  const one = products.find((p) => same(p.name)) ?? (names.size === 1 || isGroup(html) ? products[0] : undefined);
+  if (one) Object.assign(found, one);
   found.price ??= num(tags.get('product:price:amount')) ?? num(tags.get('og:price:amount')) ?? num(tags.get('price'));
   found.currency ??= code(tags.get('product:price:currency')) ?? code(tags.get('og:price:currency')) ?? code(tags.get('pricecurrency'));
-  found.name ??= text(tags.get('og:title')) ?? text(html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]);
+  found.name ??= title;
   found.image ??= text(tags.get('og:image:secure_url')) ?? text(tags.get('og:image')) ?? text(tags.get('twitter:image'));
   if (found.image) try { found.image = new URL(found.image, url).href; } catch { found.image = null; }
   return found;
