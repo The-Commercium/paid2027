@@ -37,7 +37,8 @@ It runs with no keys: prices then come through Context.dev's small free allowanc
 Hosted on AWS Amplify Gen 3.
 
 ```sh
-aws amplifygen3 deploy
+aws amplifygen3 deploy                  # preview
+aws amplifygen3 deploy -e production    # live
 ```
 
 MIT licence.
