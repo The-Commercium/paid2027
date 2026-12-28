@@ -7,7 +7,7 @@ import { draw, load, png, wallpaper, type Fonts } from './receipt';
 const KEEP = 'paid2027';
 const MAX = 12;
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'TRY', 'CAD', 'AUD', 'JPY', 'INR', 'BRL', 'CHF', 'SEK', 'PLN'];
-const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: 'sample receipt', minor: 320_000, currency: 'GBP', due: '2027-10-04' };
+const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: '', minor: 320_000, currency: 'GBP', due: '2027-10-04' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
 export type Read = { name?: string | null; price?: number | null; currency?: string | null; store?: string; image?: string | null; error?: string };
