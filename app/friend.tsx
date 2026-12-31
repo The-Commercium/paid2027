@@ -11,6 +11,9 @@ const fonts = (): Fonts => {
   return { mono: s.getPropertyValue('--mono'), stamp: s.getPropertyValue('--stamp') };
 };
 
+// A count without names: see app/api/tick.
+const tick = (event: string, lang: Lang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
+
 export default function Friend({ opened = false }: { opened?: boolean }) {
   const [lang, setLang] = useState<Lang>('en');
   const [got, setGot] = useState<Gift | null>(null); // the receipt that came in the link
@@ -30,7 +33,7 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
     const look = () => {
       const g = opened ? unseal(location.hash.slice(1)) : null;
       const l = g?.lang ?? navigator.languages.map((n) => n.slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
-      setGot(g); setLang(l); setWishes(SAY[l].ideas); setRead(true);
+      setGot(g); setLang(l); setWishes(SAY[l].ideas); setRead(true); tick(g ? 'open' : 'make', l);
     };
     look();
     setSheet(Boolean(navigator.share));
@@ -57,15 +60,20 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
   async function send() {
     if (!mine) { setNote(t.need); return; }
     setNote('');
-    if (!sheet) { window.open(`https://wa.me/?text=${encodeURIComponent(line(mine))}`, '_blank', 'noopener'); return; }
-    try { await navigator.share({ text: line(mine) }); } catch { /* the sheet was closed */ }
+    if (!sheet) window.open(`https://wa.me/?text=${encodeURIComponent(line(mine))}`, '_blank', 'noopener');
+    else try { await navigator.share({ text: line(mine) }); } catch { return; /* the sheet was closed */ }
+    tick('sent', lang); setTo(''); setNote(t.sent);
   }
   async function copy() {
     if (!mine) { setNote(t.need); return; }
-    try { await navigator.clipboard.writeText(line(mine)); setNote(t.copied); } catch { setNote(line(mine)); }
+    try { await navigator.clipboard.writeText(line(mine)); tick('sent', lang); setNote(t.copied); } catch { setNote(line(mine)); }
   }
-  async function picture() { save(await png(await drawGift(shown, fonts(), 3)), 'paid-2027-friend.png'); }
-  function turn(name: string) { setTo(name); setGot(null); history.replaceState(null, '', '/for'); scrollTo(0, 0); }
+  async function picture() {
+    const blob = await png(await drawGift(shown, fonts(), 3)), file = new File([blob], 'paid-2027-friend.png', { type: 'image/png' });
+    tick('picture', lang);
+    if (sheet && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); } catch { /* the sheet was closed */ } else save(blob, file.name);
+  }
+  function turn(name: string) { tick(name ? 'back' : 'next', lang); setTo(name); setGot(null); history.replaceState(null, '', '/for'); scrollTo(0, 0); }
   function speak(l: Lang) {
     if (wishes.join() === t.ideas.join()) setWishes(SAY[l].ideas);
     setLang(l); setNote('');
@@ -82,9 +90,9 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
         <section className="counter">
           <div className="take">
             <button className="share" onClick={() => turn('')}>{t.next}</button>
-            <a className="store ink" href={APP('web-friend')}>{t.app}</a>
+            <a className="store ink" href={APP('web-friend')} onClick={() => tick('store', lang)}>{t.app}</a>
             {got.from && <button onClick={() => turn(got.from)}>{t.back}</button>}
-            <button onClick={picture}>{t.save}</button>
+            <button onClick={picture}>{sheet ? t.share : t.save}</button>
           </div>
           <p><a href="/">{t.own}</a></p>
         </section>
@@ -113,7 +121,7 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
       <section className="counter">
         <div className="take">
           <button onClick={copy}>{t.copy}</button>
-          <button onClick={picture}>{t.save}</button>
+          <button onClick={picture}>{sheet ? t.share : t.save}</button>
         </div>
         <p>{t.privacy}</p>
         <p><select aria-label="Language" value={lang} onChange={(e) => speak(e.target.value as Lang)}>{Object.entries(LANGS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></p>
