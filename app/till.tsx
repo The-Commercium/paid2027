@@ -29,13 +29,15 @@ export type Shell = {
   remind(on: boolean): Promise<boolean>; tick(): void;
 };
 
-type Draft = { name: string; price: string; currency: string; due: string; store: string; picture?: string };
+type Draft = { name: string; price: string; currency: string; due: string; store: string; picture?: string; own?: boolean };
 const blank = (currency: string): Draft => ({ name: '', price: '', currency, due: '2027-12-31', store: '' });
 
+const PICTURES = 'image/jpeg,image/png,image/webp,image/avif,image/gif'; // an iPhone turns its own format into JPEG for this list
+
 // Pictures become 1-bit prints at the width of a real print head.
-async function toPrint(src: string): Promise<string> {
+async function toPrint(src: string, tallest = 300): Promise<string> {
   const i = await load(src);
-  const w = 328, h = Math.max(60, Math.min(300, Math.round((w * i.naturalHeight) / i.naturalWidth)));
+  const w = 328, h = Math.max(60, Math.min(tallest, Math.round((w * i.naturalHeight) / i.naturalWidth)));
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true })!;
@@ -114,6 +116,13 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
     return () => { live = false; };
   }, [shown, fonts, printing]);
 
+  // Your own photo never leaves the browser. It may be a portrait.
+  async function own(input: HTMLInputElement, use: (picture: string) => void) {
+    const file = input.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try { use(await toPrint(url, 437)); setNote(''); } catch { setNote('This browser cannot read that picture. Try a JPEG or a PNG.'); } finally { URL.revokeObjectURL(url); input.value = ''; }
+  }
   function more() { document.getElementById('pack')?.scrollIntoView({ behavior: 'smooth' }); if (!shell) tick('lock', lang); }
   async function read() {
     if (busy) return;
@@ -123,7 +132,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
     try {
       const f: Read = shell ? await shell.read(link) : await (await fetch('/api/price', { method: 'POST', body: JSON.stringify({ url: link }) })).json();
       const currency = f.currency ?? draft.currency;
-      const picture = f.image ? await toPrint(f.image).catch(() => undefined) : undefined;
+      const picture = draft.own ? draft.picture : f.image ? await toPrint(f.image).catch(() => undefined) : undefined;
       const next: Draft = { ...draft, name: f.name ?? '', price: f.price ? String(f.price) : '', currency, store: f.store ?? '', picture };
       setDraft(next);
       if (f.name && f.price) { ring(next); return; }
@@ -187,6 +196,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
             <label>{t.price}<input value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} inputMode="decimal" /></label>
             <label>{t.currency}<select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })}>{[...new Set([draft.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             <label>{t.due}<input type="date" value={draft.due} min="2027-01-01" max="2027-12-31" onChange={(e) => setDraft({ ...draft, due: e.target.value })} /></label>
+            <label className="photo">{draft.picture && <img src={draft.picture} alt="" />}{t.photo}<input type="file" accept={PICTURES} onChange={(e) => own(e.target, (picture) => setDraft((d) => ({ ...d, picture, own: true })))} /></label>
             <button>{t.print}</button>
           </form>
         )}
@@ -213,6 +223,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
               {aside > 0 && <button className="text" onClick={() => change({ saved: 0 })}>Start again from zero</button>}
               {shell && <label className="remind"><input type="checkbox" checked={remind} onChange={async (e) => { const on = e.target.checked; const ok = await shell.remind(on); setRemind(on && ok); setSaid(on && !ok ? 'Notifications are off for this app. Turn them on in Settings.' : ''); }} />Remind me every Monday</label>}
             </div>}
+            <label className="photo">{t.photo}<input type="file" accept={PICTURES} onChange={(e) => own(e.target, (picture) => { change({ picture }); setPrinting((n) => n + 1); })} /></label>
             <div className="take">
               {canShare && !shell && <button className="share" onClick={share}>{t.share}</button>}
               <button onClick={() => download('receipt')}>{t.save}</button>

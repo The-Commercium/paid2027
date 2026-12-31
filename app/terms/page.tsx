@@ -14,7 +14,7 @@ export default function Terms() {
       <h2>Prices and saving</h2>
       <p>Prices are read from the page you paste. They can be wrong or change. The weekly amount is a division, not financial advice.</p>
       <h2>Privacy</h2>
-      <p>Your receipts are kept in your browser. The link you paste is sent to Context.dev, which opens the page for us. Payments are handled by the payment provider. We do not see your card. A receipt you print for a friend travels inside the link itself, after the # sign. Browsers do not send that part to us, so we never see it. We count how often the page is opened, how many receipts are printed, made for a friend, sent and opened, which buttons are pressed, and in which language. That count holds no name, no address and no cookie. There is no advertising and no tracking on this site.</p>
+      <p>Your receipts are kept in your browser. A photo you add yourself is turned into a print there too, and it is never sent to us. The link you paste is sent to Context.dev, which opens the page for us. Payments are handled by the payment provider. We do not see your card. A receipt you print for a friend travels inside the link itself, after the # sign. Browsers do not send that part to us, so we never see it. We count how often the page is opened, how many receipts are printed, made for a friend, sent and opened, which buttons are pressed, and in which language. That count holds no name, no address and no cookie. There is no advertising and no tracking on this site.</p>
       <h2>Who we are</h2>
       <p>Commercium Limited, registered in England and Wales, company number 16456125.</p>
       <p><a href="/">Back to the till</a></p>
