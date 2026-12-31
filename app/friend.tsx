@@ -14,13 +14,17 @@ const fonts = (): Fonts => {
 // A count without names: see app/api/tick.
 const tick = (event: string, lang: Lang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
 
-export default function Friend({ opened = false }: { opened?: boolean }) {
-  const [lang, setLang] = useState<Lang>('en');
+// Three wishes out of the list, so that two friends rarely get the same receipt.
+const pick = (l: Lang): string[] => SAY[l].ideas.map((w) => [Math.random(), w] as const).sort((a, b) => a[0] - b[0]).slice(0, MOST).map(([, w]) => w);
+
+export default function Friend({ opened = false, first }: { opened?: boolean; first?: Lang }) {
+  const [lang, setLang] = useState<Lang>(first ?? 'en');
   const [got, setGot] = useState<Gift | null>(null); // the receipt that came in the link
   const [read, setRead] = useState(!opened);
   const [to, setTo] = useState('');
   const [from, setFrom] = useState('');
-  const [wishes, setWishes] = useState<string[]>(SAY.en.ideas);
+  const [wishes, setWishes] = useState<string[]>(SAY[first ?? 'en'].ideas.slice(0, MOST));
+  const [own, setOwn] = useState(false); // somebody typed a wish of their own
   const [note, setNote] = useState('');
   const [sheet, setSheet] = useState(false);
   const slot = useRef<HTMLDivElement>(null);
@@ -32,14 +36,14 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
   useEffect(() => {
     const look = () => {
       const g = opened ? unseal(location.hash.slice(1)) : null;
-      const l = g?.lang ?? navigator.languages.map((n) => n.slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
-      setGot(g); setLang(l); setWishes(SAY[l].ideas); setRead(true); tick(g ? 'open' : 'make', l);
+      const l = g?.lang ?? first ?? navigator.languages.map((n) => n.slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
+      setGot(g); setLang(l); setWishes(pick(l)); setRead(true); tick(g ? 'open' : 'make', l);
     };
     look();
     setSheet(Boolean(navigator.share));
     addEventListener('hashchange', look);
     return () => removeEventListener('hashchange', look);
-  }, [opened]);
+  }, [opened, first]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
@@ -73,9 +77,9 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
     tick('picture', lang);
     if (sheet && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); } catch { /* the sheet was closed */ } else save(blob, file.name);
   }
-  function turn(name: string) { tick(name ? 'back' : 'next', lang); setTo(name); setGot(null); history.replaceState(null, '', '/for'); scrollTo(0, 0); }
+  function turn(name: string) { tick(name ? 'back' : 'next', lang); setTo(name); setFrom(got?.to ?? ''); setGot(null); history.replaceState(null, '', '/for'); scrollTo(0, 0); }
   function speak(l: Lang) {
-    if (wishes.join() === t.ideas.join()) setWishes(SAY[l].ideas);
+    if (!own) setWishes(pick(l));
     setLang(l); setNote('');
   }
 
@@ -110,8 +114,9 @@ export default function Friend({ opened = false }: { opened?: boolean }) {
           </div>
           <fieldset>
             <legend>{t.wishes}</legend>
-            {Array.from({ length: MOST }, (_, i) => <input key={i} aria-label={`${t.wishes} ${i + 1}`} value={wishes[i] ?? ''} onChange={(e) => setWishes(Array.from({ length: MOST }, (_, k) => (k === i ? e.target.value : wishes[k] ?? '')))} maxLength={WISH} autoComplete="off" />)}
+            {Array.from({ length: MOST }, (_, i) => <input key={i} aria-label={`${t.wishes} ${i + 1}`} value={wishes[i] ?? ''} onChange={(e) => { setOwn(true); setWishes(Array.from({ length: MOST }, (_, k) => (k === i ? e.target.value : wishes[k] ?? ''))); }} maxLength={WISH} autoComplete="off" />)}
           </fieldset>
+          <p><button type="button" className="text" onClick={() => { setOwn(false); setWishes(pick(lang)); }}>{t.other}</button></p>
           <button>{sheet ? t.send : t.whatsapp}</button>
           <p className="note" role="status">{note}</p>
         </form>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LANGS, NAME, seal, tidy, unseal } from '../lib/gift.ts';
+import { LANGS, NAME, seal, tidy, unseal, WISH } from '../lib/gift.ts';
 import { SAY, SLIP } from '../lib/words.ts';
 
 test('a receipt for a friend survives the trip through the link', () => {
@@ -19,7 +19,7 @@ test('names and wishes are cut and cleaned, whatever the link says', () => {
 test('every language is complete and fits the paper', () => {
   for (const l of Object.keys(LANGS) as (keyof typeof LANGS)[]) {
     const s = SLIP[l];
-    assert.ok(Object.values(s).every(Boolean) && SAY[l].ideas.length === 3 && SAY[l].opened('').length > 5, l);
+    assert.ok(Object.values(s).every(Boolean) && SAY[l].ideas.length === 14 && SAY[l].ideas.every((w) => w.length <= WISH) && SAY[l].opened('').length > 5, l);
     assert.ok(s.small.length <= 35 && s.under.length <= 35 && s.bye.length <= 35, `${l}: small lines`);
     assert.ok(s.to.length + NAME <= 26 && s.from.length + NAME <= 31 && s.total.length + s.paid.length <= 18, `${l}: rows`);
     assert.equal(unseal(seal({ lang: l, to: 'A', from: '', wishes: ['b'] }))!.lang, l);

@@ -50,7 +50,7 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   const total = money(wish.minor, wish.currency);
   const picture = wish.picture ? await load(wish.picture).catch(() => null) : null;
 
-  head('the till for next year', 'A PLAN, NOT PROOF OF PURCHASE');
+  head('the till for the new year', 'A PLAN, NOT PROOF OF PURCHASE');
   row(day(wish.due), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
   row('RECEIPT', serial(n));
   rule();
