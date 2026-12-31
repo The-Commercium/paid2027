@@ -4,13 +4,17 @@ import { HOME, homeLang, RTL, type HomeLang } from '@/lib/home';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
 import { dither } from '@/lib/print';
 import { social } from '@/lib/social';
-import { APP, save } from './out';
+import { GET } from '@/lib/qr';
+import { APP, bar, save } from './out';
 import { draw, load, png, wallpaper, type Fonts } from './receipt';
 
 const KEEP = 'paid2027';
 const MAX = 12;
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'TRY', 'CAD', 'AUD', 'JPY', 'INR', 'BRL', 'CHF', 'SEK', 'PLN', 'KRW', 'TWD', 'PHP', 'IDR', 'THB', 'VND', 'BDT', 'PKR', 'AED', 'SAR', 'UAH', 'RON', 'MXN'];
 const MONEY: Record<string, string> = { GB: 'GBP', TR: 'TRY', CA: 'CAD', AU: 'AUD', JP: 'JPY', IN: 'INR', BR: 'BRL', CH: 'CHF', SE: 'SEK', PL: 'PLN', KR: 'KRW', TW: 'TWD', PH: 'PHP', ID: 'IDR', TH: 'THB', VN: 'VND', BD: 'BDT', PK: 'PKR', AE: 'AED', SA: 'SAR', UA: 'UAH', RO: 'RON', MX: 'MXN' };
+// On a computer the way to the iPhone app is its camera: paid2027.com/get.
+const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+
 // A count without names: see app/api/tick.
 const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
 const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/japan.png' };
@@ -73,7 +77,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
   useEffect(() => {
     const l = first ?? (shell ? 'en' : homeLang(navigator.languages));
     setLang(l);
-    if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); }
+    if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); bar(l); }
     const region = new Intl.Locale(navigator.language).maximize().region ?? '';
     const guess = MONEY[region] ?? (/^(DE|FR|IT|ES|NL|IE|AT|BE|PT|FI|GR)$/.test(region) ? 'EUR' : 'USD');
     setDraft(blank(guess));
@@ -235,6 +239,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
               <li>{t.sheets}</li>
             </ul>
             <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>
+            <figure className="scan"><svg viewBox="-2 -2 29 29" aria-hidden="true"><path d={CODE} /></svg><figcaption>{t.scan}</figcaption></figure>
             <p>{t.once}</p>
           </>
         ) : (

@@ -48,6 +48,8 @@ main { display: grid; justify-items: center; }
 .take button:not(.share):hover { background: #000 !important; }
 .store { display: grid; place-items: center; min-height: 52px; padding: 0 24px; border-radius: 6px; background: var(--red); color: #fff; font-weight: 700; text-decoration: none; }
 .store:hover { background: #b81823; }
+.scan { display: none; margin: 0; }
+@media (hover: hover) and (min-width: 700px) { .scan { display: grid; justify-items: center; gap: 8px; } .scan svg { width: 148px; } }
 
 .pack { width: 100%; background: #fbfbf8; padding: 56px var(--pad); display: grid; justify-items: center; gap: 20px; }
 .pack h2 { font: 700 clamp(22px, 4vw, 32px)/1.2 var(--font-mono); letter-spacing: -.03em; max-width: 30ch; text-align: center; text-wrap: balance; }

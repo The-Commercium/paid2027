@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isLang, LANGS, MOST, NAME, seal, tidy, unseal, WISH, type Gift, type Lang } from '@/lib/gift';
 import { SAY } from '@/lib/words';
-import { APP, save } from './out';
+import { APP, bar, save } from './out';
 import { drawGift, png, type Fonts } from './receipt';
 
 const fonts = (): Fonts => {
@@ -37,7 +37,7 @@ export default function Friend({ opened = false, first }: { opened?: boolean; fi
     const look = () => {
       const g = opened ? unseal(location.hash.slice(1)) : null;
       const l = g?.lang ?? first ?? navigator.languages.map((n) => n.slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
-      setGot(g); setLang(l); setWishes(pick(l)); setRead(true); tick(g ? 'open' : 'make', l);
+      setGot(g); setLang(l); setWishes(pick(l)); setRead(true); tick(g ? 'open' : 'make', l); bar(l);
     };
     look();
     setSheet(Boolean(navigator.share));
