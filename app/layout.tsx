@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Allerta_Stencil, Share_Tech_Mono, Space_Mono } from 'next/font/google';
+import { HOME } from '@/lib/home';
 import { social } from '@/lib/social';
 import './globals.css';
 
@@ -7,8 +8,7 @@ const mono = Space_Mono({ subsets: ['latin', 'latin-ext'], weight: ['400', '700'
 const screen = Share_Tech_Mono({ subsets: ['latin'], weight: '400', variable: '--font-screen' });
 const stamp = Allerta_Stencil({ subsets: ['latin'], weight: '400', variable: '--font-stamp', display: 'block' });
 
-const title = 'Paid 2027: print the receipt before you can afford it';
-const description = 'Paste a link to something you want. Get its receipt, dated 2027 and stamped paid, with the amount to put aside each week.';
+const { title, about: description } = HOME.en;
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'https://paid2027.com'),
   title, description, itunes: { appId: '6853074941' }, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary_large_image', title, description },
