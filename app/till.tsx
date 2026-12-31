@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
 import { dither } from '@/lib/print';
+import { APP, save } from './out';
 import { draw, load, png, wallpaper, type Fonts } from './receipt';
 
 const KEEP = 'paid2027';
@@ -37,12 +38,6 @@ async function toPrint(src: string): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-function save(blob: Blob, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
-
 export default function Till({ onSale, price, shell }: { onSale: boolean; price: string; shell?: Shell }) {
   const [link, setLink] = useState('');
   const [draft, setDraft] = useState<Draft>(blank('USD'));
@@ -55,6 +50,7 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
   const [printing, setPrinting] = useState(0);
   const [said, setSaid] = useState('');
   const [remind, setRemind] = useState(false);
+  const [canShare, setCanShare] = useState(false);
   const slot = useRef<HTMLDivElement>(null);
   const ready = useRef(false);
 
@@ -84,6 +80,7 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
         if (r.pass) { setPass(r.pass); setNote('Paid. Eleven more receipts are yours.'); } else setNote('The payment is not confirmed yet. Reload this page in a minute.');
       }).catch(() => setNote('The payment could not be checked. Reload this page in a minute.'));
     }
+    try { setCanShare(Boolean(navigator.canShare?.({ files: [new File([''], 'r.png', { type: 'image/png' })] }))); } catch { /* no share sheet here */ }
     ready.current = true;
   }, []);
   useEffect(() => { if (ready.current) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass, remind })); } catch { /* private window */ } }, [wishes, pass, remind]);
@@ -135,6 +132,10 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
     const blob = await png(kind === 'receipt' ? c : wallpaper(c));
     if (shell) setSaid(await shell.save(blob, `paid-2027-${kind}.png`)); else save(blob, `paid-2027-${kind}.png`);
   }
+  async function share() {
+    const blob = await png(await draw(shown, fonts(), 3, new Date()));
+    try { await navigator.share({ files: [new File([blob], 'paid-2027-receipt.png', { type: 'image/png' })] }); } catch { /* the sheet was closed */ }
+  }
   async function downloadPack() {
     setBusy('pack');
     try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date()); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
@@ -174,6 +175,7 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
             <button>Print</button>
           </form>
         )}
+        {!shell && <a href="/for">Or print one for a friend</a>}
         <div className="slot" aria-hidden="true" />
       </section>
 
@@ -197,6 +199,7 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
               {shell && <label className="remind"><input type="checkbox" checked={remind} onChange={async (e) => { const on = e.target.checked; const ok = await shell.remind(on); setRemind(on && ok); setSaid(on && !ok ? 'Notifications are off for this app. Turn them on in Settings.' : ''); }} />Remind me every Monday</label>}
             </div>
             <div className="take">
+              {canShare && !shell && <button className="share" onClick={share}>Share it</button>}
               <button onClick={() => download('receipt')}>Save receipt</button>
               <button onClick={() => download('wallpaper')}>Save phone wallpaper</button>
             </div>
@@ -211,6 +214,17 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
             <h2>{wishes.length} of {MAX} printed</h2>
             {totals(wishes, new Date()).map((t) => <p className="sum" key={t.currency}><span>All of it</span><b>{money(t.minor, t.currency)}</b><span>This week</span><b>{money(t.weekly, t.currency)}</b></p>)}
             <button onClick={downloadPack} disabled={!real || busy === 'pack'}>{busy === 'pack' ? 'Packing' : 'Save everything'}</button>
+          </>
+        ) : !onSale && !shell ? (
+          <>
+            <h2>The first receipt is free. The rest of your year is in the iPhone app.</h2>
+            <ul>
+              <li>Print everything you want in 2027</li>
+              <li>Share each one, or make it your wallpaper</li>
+              <li>Print sheets of them all at real receipt size</li>
+            </ul>
+            <a className="store" href={APP('web-pack')}>Get Paid 2027 for iPhone</a>
+            <p>One payment in the app. No account, no subscription.</p>
           </>
         ) : (
           <>

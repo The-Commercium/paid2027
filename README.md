@@ -1,10 +1,12 @@
 # Paid 2027
 
-Print the receipt before you can afford it. Live at https://paid2027.amplify.app.
+Print the receipt before you can afford it. Live at https://paid2027.com and https://paid2027.amplify.app.
 
 Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS Amplify skill.
 
 Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
+
+Or print one for a friend at https://paid2027.com/for: a name and three things they get in 2027. The link carries the receipt, their till prints it, and then it is their turn. Seven languages.
 
 ## How it works
 
@@ -12,6 +14,9 @@ Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2
 |---|---|
 | `app/till.tsx` | The till: the link, the typed form, the receipts |
 | `app/receipt.ts` | Draws the receipt once, on a canvas. The screen, the download, the wallpaper and the print sheets all use that drawing |
+| `app/friend.tsx` | The receipt for a friend: the form, and the page that opens from the link |
+| `lib/gift.ts` | Packs a friend's receipt into the link, after the `#`, so it never reaches a server |
+| `lib/words.ts` | Everything the friend's receipt says, in seven languages |
 | `app/pack.ts` | Builds the pack in the browser: PNGs, wallpapers, A4 and US Letter PDFs in one zip |
 | `app/api/price` | Opens the page with [Context.dev](https://context.dev) and returns name, price, currency and picture |
 | `app/api/image` | Passes a product picture through, only for addresses this server signed |

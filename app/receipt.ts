@@ -1,12 +1,14 @@
 // The receipt is drawn once, on a canvas. The screen, the download, the wallpaper and the print sheet all use this drawing.
+import type { Gift } from '@/lib/gift';
 import { money, plan, weeksUntil, type Wish } from '@/lib/plan';
 import { random, seed, wrap } from '@/lib/print';
+import { SLIP } from '@/lib/words';
 
 export const W = 380;
 const PAD = 26;
 const COLS = 32; // at 17 px
 const BOLD_COLS = 30; // at 18 px bold
-const SITE = process.env.NEXT_PUBLIC_SITE_NAME; // printed at the foot once the address is ours
+const SITE = process.env.NEXT_PUBLIC_SITE_NAME ?? 'paid2027.com'; // printed at the foot once the address is ours
 const INK = '#26282b';
 const RED = '#d21f2b';
 
@@ -15,9 +17,10 @@ type Line = (c: CanvasRenderingContext2D, y: number) => void;
 
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
 
-export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date, stamped = true): Promise<HTMLCanvasElement> {
+// One roll of paper: what to print, line by line. Nothing is drawn until press() runs.
+function roll(fonts: Fonts, rnd: () => number) {
   const lines: [number, Line][] = [];
-  const add = (h: number, f: Line = () => {}) => lines.push([h, f]);
+  const add = (h: number, f: Line = () => {}) => { lines.push([h, f]); };
   const row = (a: string, b = '', size = 17, weight = '400') => add(size * 1.42, (c, y) => {
     c.font = `${weight} ${size}px ${fonts.mono}`;
     c.textAlign = 'left'; c.fillText(a, PAD, y + size);
@@ -30,21 +33,26 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   const rule = () => add(20, (c, y) => {
     c.save(); c.setLineDash([5, 4]); c.lineWidth = 1.4; c.strokeStyle = INK; c.beginPath(); c.moveTo(PAD, y + 10); c.lineTo(W - PAD, y + 10); c.stroke(); c.restore();
   });
+  const bars = () => add(58, (c, y) => {
+    c.fillStyle = INK;
+    for (let x = PAD + 18; x < W - PAD - 18;) { const bar = 1 + Math.floor(rnd() * 3.4); c.fillRect(x, y + 6, bar, 46); x += bar + 1 + Math.floor(rnd() * 3); }
+  });
+  const head = (under: string, small: string) => { add(26); mid('PAID 2027', 34, '700', 3); mid(under, 15); mid(small, 15, '700'); add(8); };
+  return { lines, add, row, mid, rule, bars, head };
+}
+const serial = (n: number) => `#${String(n % 1_000_000).padStart(6, '0')}`;
 
+export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date, stamped = true): Promise<HTMLCanvasElement> {
   const n = seed(`${wish.name}${wish.minor}${wish.due}`);
   const rnd = random(n);
-  const weeks = weeksUntil(wish.due, today);
-  const p = plan(wish.minor, weeks);
+  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd);
+  const p = plan(wish.minor, weeksUntil(wish.due, today));
   const total = money(wish.minor, wish.currency);
   const picture = wish.picture ? await load(wish.picture).catch(() => null) : null;
 
-  add(26);
-  mid('PAID 2027', 34, '700', 3);
-  mid('the till for next year', 15);
-  mid('A PLAN, NOT PROOF OF PURCHASE', 15, '700');
-  add(8);
+  head('the till for next year', 'A PLAN, NOT PROOF OF PURCHASE');
   row(day(wish.due), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
-  row('RECEIPT', `#${String(n % 1_000_000).padStart(6, '0')}`);
+  row('RECEIPT', serial(n));
   rule();
   if (picture) {
     const w = W - PAD * 2;
@@ -64,14 +72,40 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   row(`${even ? p.count : p.count - 1} x a week`, money(p.weekly, wish.currency), 20, '700');
   if (!even) row('last week', money(p.last, wish.currency));
   rule();
-  add(58, (c, y) => {
-    c.fillStyle = INK;
-    for (let x = PAD + 18; x < W - PAD - 18;) { const bar = 1 + Math.floor(rnd() * 3.4); c.fillRect(x, y + 6, bar, 46); x += bar + 1 + Math.floor(rnd() * 3); }
-  });
+  bars();
   mid('THANK YOU, LAST YEAR’S YOU', 15);
   if (SITE) mid(SITE, 15);
   add(stamped ? 148 : 30); // room for the stamp
+  return press(lines, fonts, scale, rnd, stamped ? wish.due.slice(0, 4) : null);
+}
 
+// The receipt for a friend: names and wishes, no prices. It is printed at midnight on 1 January.
+export async function drawGift(g: Gift, fonts: Fonts, scale: number): Promise<HTMLCanvasElement> {
+  const t = SLIP[g.lang], up = (s: string) => s.toLocaleUpperCase(g.lang);
+  const text = Object.values(t).join('') + up([g.to, g.from, ...g.wishes].join('')); // so that the letters of every language are loaded before the print
+  await Promise.all([document.fonts.load(`700 20px ${fonts.mono}`, text), document.fonts.load(`400 20px ${fonts.mono}`, text), document.fonts.load(`400 40px ${fonts.stamp}`)]);
+  const n = seed([g.to, g.from, ...g.wishes].join('|')), rnd = random(n);
+  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd);
+  head(t.under, t.small);
+  row(t.day, '00:00');
+  row(t.number, serial(n));
+  rule();
+  row(t.to, up(g.to), 20, '700');
+  rule();
+  for (const w of g.wishes) wrap(up(w), BOLD_COLS - 4, 3).forEach((l, i) => row(`${i ? '   ' : '1 x'} ${l}`, '', 18, '700'));
+  rule();
+  row(t.total, t.paid, 27, '700');
+  row(t.owed, t.none);
+  if (g.from) row(t.from, up(g.from));
+  rule();
+  bars();
+  mid(t.bye, 15);
+  if (SITE) mid(SITE, 15);
+  add(148); // room for the stamp
+  return press(lines, fonts, scale, rnd, '2027');
+}
+
+function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => number, year: string | null): HTMLCanvasElement {
   const H = Math.ceil(lines.reduce((s, [h]) => s + h, 0));
   const canvas = document.createElement('canvas');
   canvas.width = W * scale; canvas.height = H * scale;
@@ -83,14 +117,13 @@ export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date,
   for (let i = 0, k = 38; i < k; i++) c.lineTo(W - ((i + 0.5) * W) / k, H - (i % 2 ? 7 : 0));
   c.lineTo(0, H - 7); c.closePath(); c.fill(); c.clip();
   c.fillStyle = INK; c.textBaseline = 'alphabetic';
-  let y = 0, stampAt = 0;
+  let y = 0;
   for (const [h, f] of lines) { c.fillStyle = INK; f(c, y); y += h; }
-  stampAt = H - 158;
   // A tired print head: faint bands across the paper.
   c.globalCompositeOperation = 'screen';
   for (let b = 0; b < H; b += 3 + rnd() * 9) { c.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.17})`; c.fillRect(0, b, W, 1 + rnd() * 2); }
   c.globalCompositeOperation = 'multiply';
-  if (stamped) c.drawImage(stamp(fonts, wish.due.slice(0, 4), rnd), W / 2 - 112, stampAt, 238, 150);
+  if (year) c.drawImage(stamp(fonts, year, rnd), W / 2 - 112, H - 158, 238, 150);
   return canvas;
 }
 

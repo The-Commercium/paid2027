@@ -9,8 +9,8 @@ const stamp = Allerta_Stencil({ subsets: ['latin'], weight: '400', variable: '--
 const title = 'Paid 2027: print the receipt before you can afford it';
 const description = 'Paste a link to something you want. Get its receipt, dated 2027 and stamped paid, with the amount to put aside each week.';
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3027'),
-  title, description, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary_large_image', title, description },
+  metadataBase: new URL(process.env.SITE_URL ?? 'https://paid2027.com'),
+  title, description, itunes: { appId: '6853074941' }, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary_large_image', title, description },
 };
 export const viewport: Viewport = { themeColor: '#23272b' };
 
