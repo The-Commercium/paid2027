@@ -12,7 +12,7 @@ export default function AppPage() {
       <h2>Privacy</h2>
       <p>The app has no account and shows no adverts. Your receipts are kept on your iPhone. We cannot see them, and deleting the app deletes them.</p>
       <p>When you paste a link, your iPhone opens that page to find the price. If it finds none, the app sends the link, and nothing about you, to our server. The server asks Context.dev to open the page. We keep the price it found in memory for up to six hours, without a record of who asked.</p>
-      <p>The app adds pictures to Photos only when you tap Save, and cannot look at your photos.</p>
+      <p>The app adds pictures to Photos only when you tap Save, and cannot look at your photos. When you add a photo of your own to a receipt, the app gets only the one you pick, and it stays on your iPhone.</p>
       <h2>Unlimited receipts</h2>
       <p>One payment through the App Store opens unlimited receipts and the print sheets. The first receipt is free. Apple handles the payment and any refund at <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>. We do not see your card or your name.</p>
       <h2>Terms</h2>
