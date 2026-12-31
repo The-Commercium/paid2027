@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HOME, homeLang, RTL, type HomeLang } from '@/lib/home';
+import { PAPER } from '@/lib/paper';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
 import { dither } from '@/lib/print';
 import { social } from '@/lib/social';
@@ -17,7 +18,7 @@ const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${
 
 // A count without names: see app/api/tick.
 const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
-const SAMPLE: Wish = { id: 'sample', name: 'Two weeks in Japan, window seat', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/japan.png' };
+const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/japan.png' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
 export type Read = { name?: string | null; price?: number | null; currency?: string | null; store?: string; image?: string | null; error?: string };
@@ -69,9 +70,10 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
 
   const fonts = useCallback((): Fonts => {
     const s = getComputedStyle(document.documentElement);
-    return { mono: s.getPropertyValue('--mono'), stamp: s.getPropertyValue('--stamp') };
+    return { mono: `${s.getPropertyValue('--mono').split(',')[0]}, ui-monospace, Menlo, Consolas, monospace`, stamp: s.getPropertyValue('--stamp') };
   }, []);
-  const shown = wishes[at] ?? SAMPLE;
+  const sample = useMemo(() => ({ ...SAMPLE, name: PAPER[lang].trip }), [lang]);
+  const shown = wishes[at] ?? sample;
   const paid = shell ? shell.owned : Boolean(pass);
   const locked = wishes.length >= 1 && !paid;
   const full = wishes.length >= MAX;
@@ -106,7 +108,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
     document.fonts.ready.then(async () => {
       const f = fonts();
       await Promise.all([document.fonts.load(`700 20px ${f.mono}`), document.fonts.load(`400 20px ${f.mono}`), document.fonts.load(`400 40px ${f.stamp}`)]);
-      const c = await draw(shown, f, Math.min(3, Math.ceil(devicePixelRatio || 1) + 1), new Date());
+      const c = await draw(shown, f, Math.min(3, Math.ceil(devicePixelRatio || 1) + 1), new Date(), lang);
       if (!live || !slot.current) return;
       c.setAttribute('role', 'img');
       const p = plan(shown.minor, weeksUntil(shown.due, new Date()));
@@ -114,7 +116,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
       slot.current.replaceChildren(c);
     });
     return () => { live = false; };
-  }, [shown, fonts, printing]);
+  }, [shown, fonts, printing, lang]);
 
   // Your own photo never leaves the browser. It may be a portrait.
   async function own(input: HTMLInputElement, use: (picture: string) => void) {
@@ -152,17 +154,17 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
 
   function change(patch: Partial<Wish>) { setWishes((all) => all.map((w, i) => (i === at ? { ...w, ...patch } : w))); }
   async function download(kind: 'receipt' | 'wallpaper') {
-    const c = await draw(shown, fonts(), 3, new Date());
+    const c = await draw(shown, fonts(), 3, new Date(), lang);
     const blob = await png(kind === 'receipt' ? c : wallpaper(c));
     if (shell) setSaid(await shell.save(blob, `paid-2027-${kind}.png`)); else save(blob, `paid-2027-${kind}.png`);
   }
   async function share() {
-    const blob = await png(await draw(shown, fonts(), 3, new Date()));
+    const blob = await png(await draw(shown, fonts(), 3, new Date(), lang));
     try { await navigator.share({ files: [new File([blob], 'paid-2027-receipt.png', { type: 'image/png' })] }); } catch { /* the sheet was closed */ }
   }
   async function downloadPack() {
     setBusy('pack');
-    try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date()); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
+    try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date(), lang); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
   }
   async function store(what: 'buy' | 'restore') {
     setBusy('pay'); setNote('');

@@ -1,5 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { zipSync } from 'fflate';
+import type { HomeLang } from '@/lib/home';
 import type { Wish } from '@/lib/plan';
 import { draw, png, wallpaper, type Fonts } from './receipt';
 
@@ -24,11 +25,11 @@ async function sheet(pictures: { data: Uint8Array; ratio: number }[], width: num
   return pdf.save();
 }
 
-export async function pack(wishes: Wish[], fonts: Fonts, today: Date): Promise<Blob> {
+export async function pack(wishes: Wish[], fonts: Fonts, today: Date, lang: HomeLang): Promise<Blob> {
   const out: Record<string, Uint8Array> = {};
   const pictures: { data: Uint8Array; ratio: number }[] = [];
   for (const [i, w] of wishes.entries()) {
-    const c = await draw(w, fonts, 3, today);
+    const c = await draw(w, fonts, 3, today, lang);
     const data = await bytes(await png(c));
     const name = `${String(i + 1).padStart(2, '0')}-${file(w.name)}`;
     pictures.push({ data, ratio: c.height / c.width });

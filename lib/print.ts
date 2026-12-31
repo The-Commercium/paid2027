@@ -40,15 +40,23 @@ export function random(from: number): () => number {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// How many of the printer's letters a text is wide: Chinese, Japanese and Korean letters take two, marks on a letter take none.
+const wide = (c: string) => (/\p{M}/u.test(c) ? 0 : /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]|\p{Extended_Pictographic}/u.test(c) ? 2 : 1);
+export const columns = (s: string): number => [...s].reduce((n, c) => n + wide(c), 0);
+function head(s: string, width: number): string {
+  let n = 0, out = '';
+  for (const c of s) { n += wide(c); if (n > width) break; out += c; }
+  return out;
+}
 export function wrap(s: string, width: number, lines: number): string[] {
   const out: string[] = [];
   let line = '';
   for (const word of s.replace(/\s+/g, ' ').trim().split(' ')) {
     let w = word;
-    while (w.length > width) { if (line) { out.push(line); line = ''; } out.push(w.slice(0, width)); w = w.slice(width); }
-    if (!line) line = w; else if (line.length + 1 + w.length <= width) line += ` ${w}`; else { out.push(line); line = w; }
+    while (columns(w) > width) { if (line) { out.push(line); line = ''; } const h = head(w, width); out.push(h); w = w.slice(h.length); }
+    if (!line) line = w; else if (columns(line) + 1 + columns(w) <= width) line += ` ${w}`; else { out.push(line); line = w; }
   }
   if (line) out.push(line);
-  if (out.length > lines) { out.length = lines; out[lines - 1] = `${out[lines - 1]!.slice(0, width - 3).trimEnd()}...`; }
+  if (out.length > lines) { out.length = lines; out[lines - 1] = `${head(out[lines - 1]!, width - 3).trimEnd()}...`; }
   return out;
 }

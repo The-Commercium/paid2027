@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil } from '../lib/plan.ts';
 import { readPage } from '../lib/page.ts';
 import { mayRead, privateAddress, sign, signed, webAddress } from '../lib/guard.ts';
-import { dither, random, seed, wrap } from '../lib/print.ts';
+import { HOME } from '../lib/home.ts';
+import { PAPER } from '../lib/paper.ts';
+import { columns, dither, random, seed, wrap } from '../lib/print.ts';
 
 test('payments always add up to the price, never a penny more', () => {
   for (const minor of [1, 99, 700, 12_345, 129_900, 24_000_001]) for (const weeks of [1, 2, 7, 52, 53]) {
@@ -83,6 +85,16 @@ test('names wrap to the paper and wishes keep their serial', () => {
   assert.deepEqual(wrap('A house by the sea', 10, 3), ['A house by', 'the sea']);
   assert.ok(wrap('x'.repeat(200), 20, 3).every((l) => l.length <= 20));
   assert.ok(wrap('one two three four five six', 8, 2)[1]!.endsWith('...'));
+  assert.deepEqual(wrap('日本一周の旅、窓側の席', 10, 4), ['日本一周の', '旅、窓側の', '席']);
   assert.equal(seed('a'), seed('a'));
   assert.equal(random(5)(), random(5)());
+});
+test('the receipt speaks every language of the home page and fits the paper', () => {
+  assert.deepEqual(Object.keys(PAPER).sort(), Object.keys(HOME).sort());
+  for (const [l, p] of Object.entries(PAPER)) {
+    assert.ok(Object.values(p).every(Boolean) && p.seen.includes('{}') && p.week.includes('{}'), l);
+    assert.ok([p.under, p.plan, p.how, p.bye, p.earlier].every((t) => columns(t) <= 40) && [p.paid, p.owed, p.last].every((t) => columns(t) <= 21), `${l}: ${[p.under, p.plan, p.bye, p.paid].map(columns)}`);
+  }
+  assert.equal(money(13_800_000, 'TRY', 'tr'), '₺138.000,00');
+  assert.equal(money(380_000, 'USD'), '$3,800.00');
 });

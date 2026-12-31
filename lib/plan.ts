@@ -15,9 +15,10 @@ export const digits = (currency: string): number =>
 
 export const toMinor = (amount: number, currency: string): number => Math.round(amount * 10 ** digits(currency));
 
-export function money(minor: number, currency: string): string {
+export const local = (lang: string) => (lang === 'en' ? 'en-GB' : `${lang === 'zh' ? 'zh-Hant' : lang}-u-ca-gregory-nu-latn`);
+export function money(minor: number, currency: string, lang = 'en'): string {
   const d = digits(currency);
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 10 ** d);
+  return new Intl.NumberFormat(local(lang), { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(minor / 10 ** d);
 }
 
 export function weeksUntil(due: string, today: Date): number {

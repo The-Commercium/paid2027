@@ -1,6 +1,8 @@
 // The receipt is drawn once, on a canvas. The screen, the download, the wallpaper and the print sheet all use this drawing.
 import type { Gift } from '@/lib/gift';
-import { money, plan, weeksUntil, type Wish } from '@/lib/plan';
+import type { HomeLang } from '@/lib/home';
+import { PAPER } from '@/lib/paper';
+import { local, money, plan, weeksUntil, type Wish } from '@/lib/plan';
 import { random, seed, wrap } from '@/lib/print';
 import { QR } from '@/lib/qr';
 import { SLIP } from '@/lib/words';
@@ -16,20 +18,24 @@ const RED = '#d21f2b';
 export type Fonts = { mono: string; stamp: string };
 type Line = (c: CanvasRenderingContext2D, y: number) => void;
 
-const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).toUpperCase();
+const day = (iso: string, lang: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(local(lang), { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).toLocaleUpperCase(lang);
+const put = (c: CanvasRenderingContext2D, s: string, side: CanvasTextAlign, x: number, y: number, most: number) => { c.direction = /[\u0590-\u08ff]/.test(s) ? 'rtl' : 'ltr'; c.textAlign = side; c.fillText(s, x, y, most); };
 
 // One roll of paper: what to print, line by line. Nothing is drawn until press() runs.
-function roll(fonts: Fonts, rnd: () => number) {
+function roll(fonts: Fonts, rnd: () => number, flip = false) {
   const lines: [number, Line][] = [];
   const add = (h: number, f: Line = () => {}) => { lines.push([h, f]); };
+  const all = W - PAD * 2, [from, to] = flip ? [W - PAD, PAD] : [PAD, W - PAD];
   const row = (a: string, b = '', size = 17, weight = '400') => add(size * 1.42, (c, y) => {
     c.font = `${weight} ${size}px ${fonts.mono}`;
-    c.textAlign = 'left'; c.fillText(a, PAD, y + size);
-    if (b) { c.textAlign = 'right'; c.fillText(b, W - PAD, y + size); }
+    const room = b ? Math.min(all * 0.7, c.measureText(b).width) + 8 : 0;
+    put(c, a, flip ? 'right' : 'left', from, y + size, all - room);
+    if (b) put(c, b, flip ? 'left' : 'right', to, y + size, all * 0.7);
   });
   const mid = (s: string, size = 17, weight = '400', track = 0) => add(size * 1.42, (c, y) => {
-    c.font = `${weight} ${size}px ${fonts.mono}`; c.textAlign = 'center'; c.letterSpacing = `${track}px`;
-    c.fillText(s, W / 2 + track / 2, y + size); c.letterSpacing = '0px';
+    const t = /^[\u0000-\u052f\u2000-\u206f]*$/.test(s) ? track : 0; // letters that join must stay together
+    c.font = `${weight} ${size}px ${fonts.mono}`; c.letterSpacing = `${t}px`;
+    put(c, s, 'center', W / 2 + t / 2, y + size, all); c.letterSpacing = '0px';
   });
   const rule = () => add(20, (c, y) => {
     c.save(); c.setLineDash([5, 4]); c.lineWidth = 1.4; c.strokeStyle = INK; c.beginPath(); c.moveTo(PAD, y + 10); c.lineTo(W - PAD, y + 10); c.stroke(); c.restore();
@@ -43,38 +49,40 @@ function roll(fonts: Fonts, rnd: () => number) {
 }
 const serial = (n: number) => `#${String(n % 1_000_000).padStart(6, '0')}`;
 
-export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date, stamped = true): Promise<HTMLCanvasElement> {
+export async function draw(wish: Wish, fonts: Fonts, scale: number, today: Date, lang: HomeLang, stamped = true): Promise<HTMLCanvasElement> {
+  const t = PAPER[lang], name = wish.name.toLocaleUpperCase(lang), text = Object.values(t).join('') + name + day(wish.due, lang);
+  await Promise.all([document.fonts.load(`700 20px ${fonts.mono}`, text), document.fonts.load(`400 20px ${fonts.mono}`, text), document.fonts.load(`400 40px ${fonts.stamp}`)]);
   const n = seed(`${wish.name}${wish.minor}${wish.due}`);
   const rnd = random(n);
-  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd);
+  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd, lang === 'ar' || lang === 'ur');
   const p = plan(wish.minor, weeksUntil(wish.due, today));
-  const total = money(wish.minor, wish.currency);
+  const total = money(wish.minor, wish.currency, lang);
   const picture = wish.picture ? await load(wish.picture).catch(() => null) : null;
 
-  head('the till for the new year', 'A PLAN, NOT PROOF OF PURCHASE');
-  row(day(wish.due), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
-  row('RECEIPT', serial(n));
+  head(t.under, t.plan);
+  row(day(wish.due, lang), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`);
+  row(t.number, wish.id === 'sample' ? t.sample : serial(n));
   rule();
   if (picture) {
     const w = W - PAD * 2;
     const h = (w * picture.height) / picture.width;
     add(h + 12, (c, y) => { c.save(); c.imageSmoothingEnabled = false; c.drawImage(picture, PAD, y + 4, w, h); c.restore(); });
   }
-  for (const l of wrap(wish.name.toUpperCase(), BOLD_COLS, 4)) row(l, '', 18, '700');
-  if (wish.store) row(`seen at ${wish.store}`.slice(0, COLS));
+  for (const l of wrap(name, BOLD_COLS, 4)) row(l, '', 18, '700');
+  if (wish.store) row(t.seen.replace('{}', wish.store).slice(0, COLS + 8));
   row('1 x', total);
   rule();
-  row('TOTAL', total, total.length > 13 ? 22 : 27, '700');
-  row('PAID FROM SAVINGS', total);
-  row('STILL OWED', money(0, wish.currency));
+  row(t.total, total, total.length > 13 ? 22 : 27, '700');
+  row(t.paid, total);
+  row(t.owed, money(0, wish.currency, lang));
   rule();
-  mid('HOW YOU DID IT', 15, '700', 1);
+  mid(t.how, 15, '700', 1);
   const even = p.last === p.weekly;
-  row(`${even ? p.count : p.count - 1} x a week`, money(p.weekly, wish.currency), 20, '700');
-  if (!even) row('last week', money(p.last, wish.currency));
+  row(t.week.replace('{}', String(even ? p.count : p.count - 1)), money(p.weekly, wish.currency, lang), 20, '700');
+  if (!even) row(t.last, money(p.last, wish.currency, lang));
   rule();
   bars();
-  mid('THANK YOU, LAST YEAR’S YOU', 15);
+  mid(wish.due.slice(0, 4) > String(today.getFullYear()) ? t.bye : t.earlier, 15);
   if (SITE) mid(SITE, 15);
   add(stamped ? 148 : 30); // room for the stamp
   return press(lines, fonts, scale, rnd, stamped ? wish.due.slice(0, 4) : null);

@@ -4,7 +4,7 @@ import { HOME } from '@/lib/home';
 import { social } from '@/lib/social';
 import './globals.css';
 
-const mono = Space_Mono({ subsets: ['latin', 'latin-ext'], weight: ['400', '700'], variable: '--font-mono', display: 'block' });
+const mono = Space_Mono({ subsets: ['latin', 'latin-ext', 'vietnamese'], weight: ['400', '700'], variable: '--font-mono', display: 'block' });
 const screen = Share_Tech_Mono({ subsets: ['latin'], weight: '400', variable: '--font-screen' });
 const stamp = Allerta_Stencil({ subsets: ['latin'], weight: '400', variable: '--font-stamp', display: 'block' });
 
