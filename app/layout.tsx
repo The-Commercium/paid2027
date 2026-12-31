@@ -11,7 +11,7 @@ const stamp = Allerta_Stencil({ subsets: ['latin'], weight: '400', variable: '--
 const { title, about: description } = HOME.en;
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'https://paid2027.com'),
-  title, description, itunes: { appId: '6853074941' }, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary_large_image', title, description },
+  title, description, itunes: { appId: '6853074941' }, other: { 'p:domain_verify': '0de1d08601021223042877649340abf5' }, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary_large_image', title, description },
 };
 export const viewport: Viewport = { themeColor: '#23272b' };
 
