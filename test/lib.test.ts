@@ -34,6 +34,7 @@ test('totals never mix currencies', () => {
   assert.deepEqual(totals([w(5200, 'GBP'), w(5200, 'GBP'), w(520, 'USD')], new Date(2026, 11, 28)), [{ currency: 'GBP', minor: 10400, weekly: 200 }, { currency: 'USD', minor: 520, weekly: 10 }]);
 });
 test('product data is preferred, sharing tags fill the gaps', () => {
+  assert.equal(readPage(`<meta property="og:title" content="K&#x131;rm&#305;z&#x131; &#199;anta &uuml; &amp; &#0;x &bogus;">`, 'https://t.com').name, 'Kırmızı Çanta ü &  x &bogus;');
   const ld = `<title>Shop</title><meta property="og:image" content="/a.jpg"><script type="application/ld+json">{"@graph":[{"@type":"WebPage","name":"no"},{"@type":"Product","name":"Tea &amp; pot","offers":[{"price":"1,049.50","priceCurrency":"gbp"}]}]}</script>`;
   assert.deepEqual(readPage(ld, 'https://shop.com/p/1'), { name: 'Tea & pot', price: 1049.5, currency: 'GBP', image: 'https://shop.com/a.jpg' });
   const og = `<meta content='Bike' property='og:title'><meta property="product:price:amount" content="899"><meta property="product:price:currency" content="EUR">`;

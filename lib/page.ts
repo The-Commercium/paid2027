@@ -2,7 +2,13 @@
 export type Found = { name: string | null; price: number | null; currency: string | null; image: string | null };
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? decode(v.trim()) : null);
-const decode = (s: string) => s.replace(/&(amp|quot|#39|#x27|apos|lt|gt|nbsp);/g, (_, e: string) => ({ amp: '&', quot: '"', '#39': "'", '#x27': "'", apos: "'", lt: '<', gt: '>', nbsp: ' ' })[e] ?? '');
+const NAMED: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', hellip: '…', trade: '™', reg: '®', ccedil: 'ç', Ccedil: 'Ç', ouml: 'ö', Ouml: 'Ö', uuml: 'ü', Uuml: 'Ü', auml: 'ä', Auml: 'Ä', aring: 'å', Aring: 'Å', szlig: 'ß', eacute: 'é', Eacute: 'É', egrave: 'è', ecirc: 'ê', agrave: 'à', aacute: 'á', acirc: 'â', atilde: 'ã', iacute: 'í', icirc: 'î', oacute: 'ó', ocirc: 'ô', otilde: 'õ', oslash: 'ø', uacute: 'ú', ucirc: 'û', ntilde: 'ñ', Ntilde: 'Ñ' };
+// A Turkish shop writes "ı" as &#x131;. Any numbered letter is read, whatever the language.
+const decode = (s: string) => s.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,6}));/gi, (all, hex?: string, dec?: string, name?: string) => {
+  if (name) return NAMED[name] ?? all;
+  const n = hex ? parseInt(hex, 16) : Number(dec);
+  return n > 31 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : ' ';
+});
 const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v.replace(/,(?=\d{3}\b)/g, '')) : NaN;
   return Number.isFinite(n) && n > 0 ? n : null;
