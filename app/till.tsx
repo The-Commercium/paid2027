@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CARD, cardLink, isApple, PACK, ticket } from '@/lib/card';
 import { HOME, homeLang, RTL, type HomeLang } from '@/lib/home';
 import { PAPER } from '@/lib/paper';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
@@ -50,9 +51,10 @@ async function toPrint(src: string, tallest = 300): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-export default function Till({ onSale, price, shell, first }: { onSale: boolean; price: string; shell?: Shell; first?: HomeLang }) {
+export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang }) {
   const [lang, setLang] = useState<HomeLang>(first ?? 'en');
-  const t = HOME[lang];
+  const t = HOME[lang], w = PACK[lang];
+  const [card, setCard] = useState(false); // this visitor buys the pack here, by card
   const [link, setLink] = useState('');
   const [draft, setDraft] = useState<Draft>(blank('USD'));
   const [open, setOpen] = useState(false);
@@ -79,7 +81,8 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
   const full = wishes.length >= MAX;
 
   useEffect(() => {
-    const l = first ?? (shell ? 'en' : homeLang(navigator.languages));
+    let before: string[] = []; try { before = [sessionStorage.lang ?? '']; } catch { /* private window */ } // the language in which the pack was bought
+    const l = first ?? (shell ? 'en' : homeLang([...before, ...navigator.languages]));
     setLang(l);
     if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); bar(l); }
     const region = new Intl.Locale(navigator.language).maximize().region ?? '';
@@ -89,15 +92,11 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
       const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
       if (Array.isArray(k.wishes)) { setWishes(k.wishes); setAt(Math.max(0, k.wishes.length - 1)); }
       if (k.remind) setRemind(true);
-      if (k.pass && !shell) fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ pass: k.pass }) }).then((r) => r.json()).then((r) => r.ok && setPass(k.pass)).catch(() => setPass(k.pass));
+      if (k.pass && !shell) setPass(k.pass);
     } catch { /* a broken store starts empty */ }
-    const session = new URLSearchParams(location.search).get('paid');
-    if (session) {
-      history.replaceState(null, '', '/');
-      fetch('/api/unlock', { method: 'POST', body: JSON.stringify({ session }) }).then((r) => r.json()).then((r) => {
-        if (r.pass) { setPass(r.pass); setNote('Paid. Eleven more receipts are yours.'); } else setNote('The payment is not confirmed yet. Reload this page in a minute.');
-      }).catch(() => setNote('The payment could not be checked. Reload this page in a minute.'));
-    }
+    const bought = shell ? null : ticket(location.search);
+    if (bought) { history.replaceState(null, '', location.pathname); setPass(bought); setNote(PACK[l].paid); tick('ticket', l); }
+    setCard(!shell && Boolean(CARD.link) && !isApple(navigator.userAgent, navigator.maxTouchPoints));
     try { setCanShare(Boolean(navigator.canShare?.({ files: [new File([''], 'r.png', { type: 'image/png' })] }))); } catch { /* no share sheet here */ }
     ready.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -164,19 +163,12 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
   }
   async function downloadPack() {
     setBusy('pack');
-    try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date(), lang); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote('The pack did not build. Try again.'); } finally { setBusy(''); }
+    try { const { pack } = await import('./pack'); const zip = await pack(wishes, fonts(), new Date(), lang); if (shell) await shell.save(zip, 'paid-2027.zip'); else save(zip, 'paid-2027.zip'); } catch { setNote(w.fail); } finally { setBusy(''); }
   }
   async function store(what: 'buy' | 'restore') {
     setBusy('pay'); setNote('');
     try { setNote(await shell![what]()); } catch { setNote('The App Store did not answer. Nothing was charged.'); } finally { setBusy(''); }
   }
-  async function buy() {
-    if (shell) return store('buy');
-    setBusy('pay');
-    try { const r = await (await fetch('/api/checkout', { method: 'POST' })).json(); if (r.url) { location.href = r.url; return; } setNote(r.error); } catch { setNote('No connection. Nothing was charged.'); }
-    setBusy('');
-  }
-
   const real = wishes.length > 0;
   const aside = Math.min(shown.saved ?? 0, shown.minor);
   const step = Math.min(plan(shown.minor, weeksUntil(shown.due, new Date())).weekly, shown.minor - aside);
@@ -190,7 +182,7 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
             <input id="link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="shop.com/that-thing" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={full} />
             <button disabled={busy === 'read' || full}>{busy === 'read' ? t.reading : t.print}</button>
           </div>
-          <p className="note" role="status">{busy === 'read' ? t.opening : full ? 'Twelve receipts. The roll is full.' : note || `${t.none} `}{!note && !busy && !full && <button type="button" className="text" onClick={() => setOpen(true)}>{t.type}</button>}</p>
+          <p className="note" role="status">{busy === 'read' ? t.opening : full ? w.roll : note ? `${note} ` : `${t.none} `}{(!note || note === w.paid) && !busy && !full && <button type="button" className="text" onClick={() => setOpen(true)}>{t.type}</button>}</p>
         </form>
         {open && (
           <form className="by-hand" onSubmit={(e) => { e.preventDefault(); if (locked) more(); else ring(draft); }}>
@@ -239,40 +231,42 @@ export default function Till({ onSale, price, shell, first }: { onSale: boolean;
       <section className="pack" id="pack">
         {paid ? (
           <>
-            <h2>{wishes.length} of {MAX} printed</h2>
-            {totals(wishes, new Date()).map((t) => <p className="sum" key={t.currency}><span>All of it</span><b>{money(t.minor, t.currency)}</b><span>This week</span><b>{money(t.weekly, t.currency)}</b></p>)}
-            <button onClick={downloadPack} disabled={!real || busy === 'pack'}>{busy === 'pack' ? 'Packing' : 'Save everything'}</button>
+            <h2>{w.count.replace('{n}', String(wishes.length))}</h2>
+            {totals(wishes, new Date()).map((sum) => <p className="sum" key={sum.currency}><span>{w.all}</span><b>{money(sum.minor, sum.currency, lang)}</b><span>{w.week}</span><b>{money(sum.weekly, sum.currency, lang)}</b></p>)}
+            <button onClick={downloadPack} disabled={!real || busy === 'pack'}>{busy === 'pack' ? w.busy : w.zip}</button>
+            {pass && <p>{w.keep} <a href={`/?paid=${pass}`} dir="ltr">paid2027.com/?paid=…{pass.slice(-6)}</a></p>}
           </>
-        ) : !onSale && !shell ? (
+        ) : !shell ? (
           <>
-            <h2>{t.free}</h2>
+            <h2>{card ? w.open : t.free}</h2>
             <ul>
               <li>{t.every}</li>
               <li>{t.each}</li>
               <li>{t.sheets}</li>
             </ul>
-            <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>
+            {card ? <a className="store" href={cardLink(lang)} onClick={() => { tick('card', lang); try { sessionStorage.lang = lang; } catch { /* private window */ } }}><span>{w.pay} · <bdi>{CARD.price}</bdi></span></a>
+              : <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>}
+            <p>{card ? w.once : t.once}</p>
             <figure className="scan"><svg viewBox="-2 -2 29 29" aria-hidden="true"><path d={CODE} /></svg><figcaption>{t.scan}</figcaption></figure>
-            <p>{t.once}</p>
           </>
         ) : (
           <>
-            <h2>The first receipt is free. The whole year is {price}.</h2>
+            <h2>The first receipt is free. The whole year is {shell.price}.</h2>
             <ul>
               <li>Twelve receipts, one for each thing you want</li>
               <li>Print sheets at real receipt size, for A4 and US Letter</li>
               <li>A phone wallpaper of every receipt</li>
-              {shell && <li>Everything in one file you can send or print</li>}
+              <li>Everything in one file you can send or print</li>
               <li>One total: what the year costs, and what to put aside each week</li>
             </ul>
-            <button onClick={buy} disabled={!onSale || busy === 'pay'}>{onSale ? `Get the pack, ${price}` : 'On sale soon'}</button>
-            {shell && note && <p role="status">{note}</p>}
+            <button onClick={() => store('buy')} disabled={!shell.price || busy === 'pay'}>{shell.price ? `Get the pack, ${shell.price}` : 'On sale soon'}</button>
+            {note && <p role="status">{note}</p>}
             <p>One payment. No account, no subscription.</p>
-            {shell && <button className="text" onClick={() => store('restore')} disabled={busy === 'pay'}>Restore purchase</button>}
+            <button className="text" onClick={() => store('restore')} disabled={busy === 'pay'}>Restore purchase</button>
           </>
         )}
       </section>
-      <footer><p>{shell ? 'Your receipts stay on this phone.' : t.stay} Prices come from the page you paste and can change there. The weekly amount is a division, not financial advice.</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>Terms, refunds and privacy</a>{!shell && <p>{social.map(([name, url], i) => <span key={name}>{i > 0 && ' · '}<a href={url}>{name}</a></span>)}</p>}</footer>
+      <footer><p>{shell ? 'Your receipts stay on this phone.' : t.stay} {w.prices}</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>{w.terms}</a>{!shell && <p>{social.map(([name, url], i) => <span key={name}>{i > 0 && ' · '}<a href={url}>{name}</a></span>)}</p>}</footer>
     </main>
   );
 }

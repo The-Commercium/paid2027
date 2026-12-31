@@ -20,7 +20,7 @@ Or print one for a friend at https://paid2027.com/for: a name and three things t
 | `app/pack.ts` | Builds the pack in the browser: PNGs, wallpapers, A4 and US Letter PDFs in one zip |
 | `app/api/price` | Opens the page with [Context.dev](https://context.dev) and returns name, price, currency and picture |
 | `app/api/image` | Passes a product picture through, only for addresses this server signed |
-| `app/api/checkout`, `app/api/unlock` | Stripe Checkout, and a signed pass for the browser that paid |
+| `lib/card.ts` | The pack paid by card, for Android phones and computers: the Stripe Payment Link, the way back, and the words in 24 languages |
 | `app/app/page.tsx` | Support, privacy and terms for the iPhone app, which shows the same till |
 | `lib/plan.ts` | The sums. Money is kept in whole pennies; payments always add up to the price |
 | `lib/print.ts` | Atkinson dithering, so a product photo looks like thermal print |
