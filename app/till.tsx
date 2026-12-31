@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
 import { dither } from '@/lib/print';
+import { social } from '@/lib/social';
 import { APP, save } from './out';
 import { draw, load, png, wallpaper, type Fonts } from './receipt';
 
@@ -243,7 +244,7 @@ export default function Till({ onSale, price, shell }: { onSale: boolean; price:
           </>
         )}
       </section>
-      <footer><p>{shell ? 'Your receipts stay on this phone.' : 'Your receipts stay in this browser.'} Prices come from the page you paste and can change there. The weekly amount is a division, not financial advice.</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>Terms, refunds and privacy</a></footer>
+      <footer><p>{shell ? 'Your receipts stay on this phone.' : 'Your receipts stay in this browser.'} Prices come from the page you paste and can change there. The weekly amount is a division, not financial advice.</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>Terms, refunds and privacy</a>{!shell && <p>{social.map(([name, url], i) => <span key={name}>{i > 0 && ' · '}<a href={url}>{name}</a></span>)}</p>}</footer>
     </main>
   );
 }
