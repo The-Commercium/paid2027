@@ -2,6 +2,7 @@
 import type { Gift } from '@/lib/gift';
 import { money, plan, weeksUntil, type Wish } from '@/lib/plan';
 import { random, seed, wrap } from '@/lib/print';
+import { QR } from '@/lib/qr';
 import { SLIP } from '@/lib/words';
 
 export const W = 380;
@@ -85,7 +86,7 @@ export async function drawGift(g: Gift, fonts: Fonts, scale: number): Promise<HT
   const text = Object.values(t).join('') + up([g.to, g.from, ...g.wishes].join('')); // so that the letters of every language are loaded before the print
   await Promise.all([document.fonts.load(`700 20px ${fonts.mono}`, text), document.fonts.load(`400 20px ${fonts.mono}`, text), document.fonts.load(`400 40px ${fonts.stamp}`)]);
   const n = seed([g.to, g.from, ...g.wishes].join('|')), rnd = random(n);
-  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd);
+  const { lines, add, row, mid, rule, head } = roll(fonts, rnd);
   head(t.under, t.small);
   row(t.day, '00:00');
   row(t.number, serial(n));
@@ -98,9 +99,14 @@ export async function drawGift(g: Gift, fonts: Fonts, scale: number): Promise<HT
   row(t.owed, t.none);
   if (g.from) row(t.from, up(g.from));
   rule();
-  bars();
+  // A picture in a story carries no link, so the paper carries one itself.
+  add(128, (c, y) => {
+    QR.forEach((r, j) => [...r].forEach((on, i) => { if (on === '1') c.fillRect(PAD + 2 + i * 4, y + 12 + j * 4, 4, 4); }));
+    c.textAlign = 'left'; c.font = `700 17px ${fonts.mono}`; c.fillText(t.scan, PAD + 120, y + 46); c.fillText(t.scan2, PAD + 120, y + 69);
+    c.font = `400 15px ${fonts.mono}`; c.fillText('paid2027.com/for', PAD + 120, y + 96);
+  });
+  rule();
   mid(t.bye, 15);
-  if (SITE) mid(SITE, 15);
   add(148); // room for the stamp
   return press(lines, fonts, scale, rnd, '2027');
 }

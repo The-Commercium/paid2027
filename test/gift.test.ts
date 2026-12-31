@@ -20,7 +20,7 @@ test('every language is complete and fits the paper', () => {
   for (const l of Object.keys(LANGS) as (keyof typeof LANGS)[]) {
     const s = SLIP[l];
     assert.ok(Object.values(s).every(Boolean) && SAY[l].ideas.length === 14 && SAY[l].ideas.every((w) => w.length <= WISH) && SAY[l].opened('').length > 5, l);
-    assert.ok(s.small.length <= 35 && s.under.length <= 35 && s.bye.length <= 35, `${l}: small lines`);
+    assert.ok(s.small.length <= 35 && s.under.length <= 35 && s.bye.length <= 35 && s.scan.length <= 20 && s.scan2.length <= 20, `${l}: small lines`);
     assert.ok(s.to.length + NAME <= 26 && s.from.length + NAME <= 31 && s.total.length + s.paid.length <= 18, `${l}: rows`);
     assert.equal(unseal(seal({ lang: l, to: 'A', from: '', wishes: ['b'] }))!.lang, l);
   }
