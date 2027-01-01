@@ -4,6 +4,9 @@ import type { HomeLang } from './home.ts';
 // The link is a Stripe Payment Link. NEXT_PUBLIC_CARD_LINK puts another one in its place for a test. Without a link the page offers the App Store alone. After the payment Stripe sends the
 // buyer back to /?paid=<checkout session>, and the browser keeps that session as its ticket.
 export const CARD = { link: process.env.NEXT_PUBLIC_CARD_LINK ?? 'https://buy.stripe.com/28E4gBbpE2ew1lJgz4bjW00', price: '$2.99' };
+// The seven prices of the link in Stripe. Everybody else sees the dollar price here and his own currency on the payment page.
+const PRICE: Record<string, string> = { USD: CARD.price, GBP: '£2.49', EUR: '€2.99', TRY: '₺99,99', KRW: '₩4,400', JPY: '¥500', THB: '฿49' };
+export const cardPrice = (currency: string) => PRICE[currency] ?? CARD.price;
 const STRIPE: Partial<Record<HomeLang, string>> = { ar: 'auto', bn: 'auto', hi: 'auto', uk: 'auto', ur: 'auto', zh: 'zh-TW' }; // Stripe does not speak the first five
 export const cardLink = (lang: HomeLang, link = CARD.link) => `${link}?locale=${STRIPE[lang] ?? lang}&client_reference_id=web-${lang}`;
 const TICKET = process.env.NODE_ENV === 'development' ? /^cs_(live|test)_[A-Za-z0-9]{10,200}$/ : /^cs_live_[A-Za-z0-9]{10,200}$/; // Stripe's test mode only on our own computer

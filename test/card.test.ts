@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardLink, isApple, PACK, ticket } from '../lib/card.ts';
+import { cardLink, cardPrice, isApple, PACK, ticket } from '../lib/card.ts';
 import { HOME } from '../lib/home.ts';
 
 test('every language of the page can sell the pack', () => {
@@ -28,4 +28,10 @@ test('iPhones and iPads get the App Store, never the card', () => {
   assert.ok(isApple('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15', 5)); // iPad
   assert.ok(!isApple('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0 Safari/537.36', 0));
   assert.ok(!isApple('Mozilla/5.0 (Linux; Android 16; SM-A556B) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36', 5));
+});
+
+test('the button names the price of the visitor, and dollars where the link has no price of its own', () => {
+  assert.equal(cardPrice('TRY'), '₺99,99');
+  assert.equal(cardPrice('GBP'), '£2.49');
+  assert.equal(cardPrice('INR'), '$2.99');
 });

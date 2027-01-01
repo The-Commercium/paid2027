@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CARD, cardLink, isApple, PACK, ticket } from '@/lib/card';
+import { CARD, cardLink, cardPrice, isApple, PACK, ticket } from '@/lib/card';
 import { HOME, homeLang, RTL, type HomeLang } from '@/lib/home';
 import { PAPER } from '@/lib/paper';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
@@ -55,6 +55,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   const [lang, setLang] = useState<HomeLang>(first ?? 'en');
   const t = HOME[lang], w = PACK[lang];
   const [card, setCard] = useState(false); // this visitor buys the pack here, by card
+  const [price, setPrice] = useState(CARD.price);
   const [link, setLink] = useState('');
   const [draft, setDraft] = useState<Draft>(blank('USD'));
   const [open, setOpen] = useState(false);
@@ -87,6 +88,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); bar(l); }
     const region = new Intl.Locale(navigator.language).maximize().region ?? '';
     const guess = MONEY[region] ?? (/^(DE|FR|IT|ES|NL|IE|AT|BE|PT|FI|GR)$/.test(region) ? 'EUR' : 'USD');
+    setPrice(cardPrice(guess));
     setDraft(blank(guess));
     try {
       const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
@@ -244,7 +246,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
               <li>{t.each}</li>
               <li>{t.sheets}</li>
             </ul>
-            {card ? <a className="store" href={cardLink(lang)} onClick={() => { tick('card', lang); try { sessionStorage.lang = lang; } catch { /* private window */ } }}><span>{w.pay} · <bdi>{CARD.price}</bdi></span></a>
+            {card ? <a className="store" href={cardLink(lang)} onClick={() => { tick('card', lang); try { sessionStorage.lang = lang; } catch { /* private window */ } }}><span>{w.pay} · <bdi>{price}</bdi></span></a>
               : <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>}
             <p>{card ? w.once : t.once}</p>
             <figure className="scan"><svg viewBox="-2 -2 29 29" aria-hidden="true"><path d={CODE} /></svg><figcaption>{t.scan}</figcaption></figure>
