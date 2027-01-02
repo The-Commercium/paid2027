@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { RTL } from '@/lib/home';
+import { HOME, RTL } from '@/lib/home';
 import { KIT, kitFile, kitPage, kitPages, lockFile, LOCKS, prints, type KitLang } from '@/lib/kit';
 import { MORE, wallPage, wallPages } from '@/lib/more';
 import { Counted, Seen } from './count';
+import { APP, barData } from './out';
 
 // The page that gives the printable kit away. One address for each language, all of them static.
 export function kitMeta(lang: KitLang): Metadata {
@@ -20,7 +21,7 @@ const Foot = ({ lang, pages }: { lang: KitLang; pages: Record<string, string> })
   <nav>{Object.entries(pages).map(([l, path]) => <a key={l} href={path} hrefLang={l} lang={l}>{called(l)}</a>)}</nav>
   <p className="small"><a href={till(lang)}>paid2027.com</a> · Commercium Limited · <a href="/terms">Terms and privacy</a></p>
 </>;
-const Own = ({ lang }: { lang: KitLang }) => <section><h2>{KIT[lang].own}</h2><p>{KIT[lang].photo}</p><a className="store" href={till(lang)}>{KIT[lang].mine}</a></section>;
+const Own = ({ lang }: { lang: KitLang }) => <section><h2>{KIT[lang].own}</h2><p>{KIT[lang].photo}</p><a className="store" href={till(lang)}>{KIT[lang].mine}</a><Counted event="app" lang={lang} className="store paper" href={APP(`kit-${lang}`)}>{HOME[lang].get}</Counted></section>;
 // Lock screens: one tap opens the whole picture, and the phone saves it from there.
 function Locks({ lang, from, to }: { lang: KitLang; from: number; to: number }) {
   const name = Object.fromEntries(prints(lang).map((p) => [p.id, p.name])), [word] = MORE[lang].wall[0].split(/\s*[:：]\s*/);
@@ -31,7 +32,7 @@ export default function Kit({ lang }: { lang: KitLang }) {
   const t = KIT[lang], file = kitFile(lang);
   return (
     <main className="kit" lang={lang} dir={RTL(lang) ? 'rtl' : undefined}>
-      <Seen event="kit" lang={lang} />
+      <Seen event="kit" lang={lang} bar={barData(lang, 'kit-bar')} />
       <h1>{t.h1}</h1>
       <p>{t.lead}</p>
       <Counted event="pdf" lang={lang} className="store" href={file} target="_blank">{t.get}</Counted>
@@ -57,7 +58,7 @@ export function Walls({ lang }: { lang: KitLang }) {
   const [, , h1, lead] = MORE[lang].wall, t = KIT[lang];
   return (
     <main className="kit" lang={lang} dir={RTL(lang) ? 'rtl' : undefined}>
-      <Seen event="walls" lang={lang} />
+      <Seen event="walls" lang={lang} bar={barData(lang, 'kit-bar')} />
       <h1>{h1}</h1>
       <p>{lead}</p>
       <Locks lang={lang} from={0} to={6} />

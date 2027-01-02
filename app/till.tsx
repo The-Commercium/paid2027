@@ -38,6 +38,8 @@ const blank = (currency: string): Draft => ({ name: '', price: '', currency, due
 
 const PICTURES = 'image/jpeg,image/png,image/webp,image/avif,image/gif'; // an iPhone turns its own format into JPEG for this list
 
+// At the address of a competition entry everything is open, so that a jury can use all of it: NEXT_PUBLIC_OPEN=1.
+const OPEN = process.env.NEXT_PUBLIC_OPEN === '1';
 // Pictures become 1-bit prints at the width of a real print head.
 async function toPrint(src: string, tallest = 300): Promise<string> {
   const i = await load(src);
@@ -80,7 +82,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   }, []);
   const sample = useMemo(() => ({ ...SAMPLE, name: PAPER[lang].trip }), [lang]);
   const shown = wishes[at] ?? sample;
-  const paid = shell ? shell.owned : Boolean(pass);
+  const paid = shell ? shell.owned : OPEN || Boolean(pass);
   const locked = !paid && wishes.some((one) => !one.tap); // a receipt from a key gives way to the first one of your own
   const full = wishes.length >= MAX, real = wishes.length > 0;
 
@@ -264,6 +266,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
             <h2>{w.count.replace('{n}', String(wishes.length))}</h2>
             {totals(wishes, new Date()).map((sum) => <p className="sum" key={sum.currency}><span>{w.all}</span><b>{money(sum.minor, sum.currency, lang)}</b><span>{w.week}</span><b>{money(sum.weekly, sum.currency, lang)}</b></p>)}
             <button onClick={downloadPack} disabled={!real || busy === 'pack'}>{busy === 'pack' ? w.busy : w.zip}</button>
+            {OPEN && !shell && <p lang="en">Everything is open at this address, for the jury of the AWS Amplify Your Ideas competition.</p>}
             {pass && <p>{w.keep} <a href={`/?paid=${pass}`} dir="ltr">paid2027.com/?paid=…{pass.slice(-6)}</a></p>}
           </>
         ) : !shell ? (

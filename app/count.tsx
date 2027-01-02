@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { from } from '@/lib/from';
+import { addBar } from './bar';
 
 const query = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
 const BY = ['ad', 'kit'].filter((w) => query?.has(w)).slice(0, 1).map((w) => ` ${w}`).join(''); // one of our own advertisements or the printable kit brought this visit
@@ -16,5 +17,5 @@ export function came(lang: string) {
   if (site) send(`from ${lang} ${site}`);
 }
 
-export function Seen({ event, lang }: { event: string; lang: string }) { useEffect(() => { tick(event, lang); came(lang); }, [event, lang]); return null; }
+export function Seen({ event, lang, bar }: { event: string; lang: string; bar: Record<string, string> }) { useEffect(() => { tick(event, lang); came(lang); addBar(bar); }, [event, lang, bar]); return null; }
 export function Counted({ event, lang, children, ...rest }: { event: string; lang: string } & React.ComponentProps<'a'>) { return <a {...rest} onClick={() => tick(event, lang)}>{children}</a>; }

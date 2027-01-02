@@ -99,7 +99,7 @@ progress::-webkit-progress-bar { background: #dfe2e3; } progress::-webkit-progre
 .friend legend { padding: 0; font-size: 17px; } .friend fieldset input { margin-top: 6px; }
 .friend input { width: 100%; background: rgb(28 38 23 / .1); padding: 0 12px; font: 400 17px var(--font-mono), monospace; }
 .friend button { font-family: var(--font-mono); }
-.store.ink { background: var(--ink); } .store.ink:hover { background: #000; }
+.store.ink { background: var(--ink); } .store.ink:hover { background: #000; } .store.paper { background: #fbfbf7; color: var(--ink); } .store.paper:hover { background: #fff; }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .till > a { min-height: 24px; }
 .counter select { background: #fbfbf8; padding: 0 12px; }

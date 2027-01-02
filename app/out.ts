@@ -1,18 +1,13 @@
 import { HOME, type HomeLang } from '@/lib/home';
 import { TAP } from '@/lib/tap';
+import { addBar } from './bar';
 
 // The ways out of the page: the App Store, which counts installs per campaign name (ct), and a file on the phone.
 export const APP = (ct: string) => `https://apps.apple.com/app/apple-store/id6853074941?pt=128734729&ct=${ct}&mt=8`;
 
-// Instagram, Pinterest and Chrome show the page in their own browser on an iPhone, where Apple draws no app banner.
-// The app bar that all Commercium sites share fills that gap. It decides by itself who sees it.
-export function bar(lang: HomeLang) {
-  if (document.querySelector('script[src="/appbar.js"]')) return;
-  const s = document.createElement('script'), t = HOME[lang];
-  Object.assign(s.dataset, { name: 'Paid 2027', icon: '/icon-180.png', ios: APP(`bar-${lang}`), subIos: t.store, get: t.go, bg: '#fbfbf7', ink: '#23272b', muted: '#5b6166', btn: '#d21f2b', btnInk: '#ffffff' });
-  s.src = '/appbar.js';
-  document.body.append(s);
-}
+// The words and colours of the app bar.
+export const barData = (lang: HomeLang, ct = 'bar') => ({ 'data-name': 'Paid 2027', 'data-icon': '/icon-180.png', 'data-ios': APP(`${ct}-${lang}`), 'data-sub-ios': HOME[lang].store, 'data-get': HOME[lang].go, 'data-bg': '#fbfbf7', 'data-ink': '#23272b', 'data-muted': '#5b6166', 'data-btn': '#d21f2b', 'data-btn-ink': '#ffffff' });
+export const bar = (lang: HomeLang) => addBar(barData(lang));
 
 // The browsers inside Instagram and the like cannot save a file, and an iPhone puts it into Files. There the picture covers the page, and a long press keeps it.
 const HOLD = /iPhone|iPad|Instagram|Barcelona|FBA[NV]|FB_IAB|Pinterest|TikTok|musical_ly|Bytedance|Snapchat|Twitter|Line\/|KAKAOTALK|NAVER/i;
