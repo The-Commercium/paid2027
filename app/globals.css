@@ -114,6 +114,7 @@ progress::-webkit-progress-bar { background: #dfe2e3; } progress::-webkit-progre
 .kit section { width: 100%; display: grid; gap: 14px; justify-items: center; text-align: center; background: var(--shell); color: #f1f3f3; border-radius: 10px; padding: 26px 20px; }
 .kit ol { padding-inline-start: 26px; display: grid; gap: 8px; }
 .kit ul { list-style: none; padding: 0; width: 100%; columns: 2; column-gap: 24px; font-size: 15px; } .kit li { break-inside: avoid; } .kit ul li { border-top: 2px dashed #8d9499; padding: 8px 0; }
+.kit .locks { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } .kit .locks a { border-radius: 14px; overflow: hidden; box-shadow: 0 6px 12px rgb(20 24 28 / .22); } .kit .locks img { display: block; width: 100%; height: auto; }
 .kit nav { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-size: 14px; margin-top: 10px; }
 
 /* The narrow display letters exist for English only. The other languages use the printer's letters or the system's own. */

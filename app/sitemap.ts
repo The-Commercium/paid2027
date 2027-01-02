@@ -1,12 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { LANGS } from '@/lib/gift';
 import { homePages } from '@/lib/home';
-import { kitPages } from '@/lib/kit';
+import { kitPages, lockFile, LOCKS, type KitLang } from '@/lib/kit';
 
 const at = (path: string) => `https://paid2027.com${path}`;
 export default function sitemap(): MetadataRoute.Sitemap {
   const languages = Object.fromEntries(Object.keys(LANGS).map((l) => [l, at(`/for/${l}`)]));
   const home = Object.fromEntries(Object.entries(homePages).map(([l, path]) => [l, at(path)]));
   const kit = Object.fromEntries(Object.entries(kitPages).map(([l, path]) => [l, at(path)]));
-  return [...Object.values(home).map((url) => ({ url, alternates: { languages: home } })), { url: at('/for'), alternates: { languages } }, ...Object.values(languages).map((url) => ({ url, alternates: { languages } })), ...Object.entries(kit).map(([l, url]) => ({ url, alternates: { languages: kit }, images: [at(`/kit/${l.slice(0, 2)}.jpg`), at(`/kit/${l.slice(0, 2)}-page.jpg`)] })), { url: at('/terms') }];
+  return [...Object.values(home).map((url) => ({ url, alternates: { languages: home } })), { url: at('/for'), alternates: { languages } }, ...Object.values(languages).map((url) => ({ url, alternates: { languages } })), ...Object.entries(kit).map(([l, url]) => ({ url, alternates: { languages: kit }, images: [at(`/kit/${l.slice(0, 2)}.jpg`), at(`/kit/${l.slice(0, 2)}-page.jpg`), ...Object.keys(LOCKS).map((id) => at(lockFile(l.slice(0, 2) as KitLang, id)))] })), { url: at('/terms') }];
 }

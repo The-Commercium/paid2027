@@ -9,6 +9,7 @@ import { dither } from '@/lib/print';
 import { social } from '@/lib/social';
 import { GET } from '@/lib/qr';
 import { TAP, tapPrice, TAPS, type Tap } from '@/lib/tap';
+import { came, tick } from './count';
 import { APP, bar, keep, save } from './out';
 import { draw, load, png, wallpaper, type Fonts } from './receipt';
 
@@ -20,8 +21,6 @@ const MONEY: Record<string, string> = { GB: 'GBP', TR: 'TRY', CA: 'CAD', AU: 'AU
 const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
 
 // A count without names: see app/api/tick.
-const BY = typeof location === 'undefined' ? '' : ['ad', 'kit'].filter((w) => new URLSearchParams(location.search).has(w)).slice(0, 1).map((w) => ` ${w}`).join(''); // one of our own advertisements or the printable kit brought this visit
-const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}${BY}`); } catch { /* counting is optional */ } };
 const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/wish/japan.png' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
@@ -91,7 +90,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     let before: string[] = []; try { before = [sessionStorage.lang ?? '']; } catch { /* private window */ } // the language in which the pack was bought
     const l = first ?? (shell ? 'en' : homeLang([...before, ...navigator.languages]));
     setLang(l);
-    if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); bar(l); }
+    if (!shell) { document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; tick('see', l); came(l); bar(l); }
     const region = new Intl.Locale(navigator.language).maximize().region ?? '';
     const guess = MONEY[region] ?? (/^(DE|FR|IT|ES|NL|IE|AT|BE|PT|FI|GR)$/.test(region) ? 'EUR' : 'USD');
     setPrice(cardPrice(guess));

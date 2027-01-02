@@ -2,7 +2,7 @@
 // make(lang, photos) gives back the PDF, a picture of its first page, a tall cover and a wide one. See scripts/kit/README.md.
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFHexString, PDFName, PDFString, popGraphicsState, pushGraphicsState, type PDFPage } from 'pdf-lib';
 import { drawKit, load, type Fonts } from '@/app/receipt';
-import { KIT, prints, type KitLang } from '@/lib/kit';
+import { KIT, LOCKS, prints, type KitLang } from '@/lib/kit';
 import { dither } from '@/lib/print';
 
 // https://paid2027.com/?kit, 25 by 25, one word for each row in base 36
@@ -99,6 +99,15 @@ function cover(lang: KitLang, all: HTMLCanvasElement[], fonts: Fonts, W: number,
   return c;
 }
 
+// A lock screen: the clock stays free at the top, the buttons at the bottom.
+function lock(r: HTMLCanvasElement, colour: string, w: number): HTMLCanvasElement {
+  const [c, x] = paper(w, Math.round((w * 2340) / 1080)), k = w / 1080, s = Math.min(760 / r.width, 1480 / r.height);
+  x.fillStyle = colour; x.fillRect(0, 0, c.width, c.height); x.scale(k, k); x.imageSmoothingQuality = 'high';
+  x.translate(540, 1370); x.rotate(-.035); x.shadowColor = 'rgba(16,18,20,.42)'; x.shadowBlur = 54 * k; x.shadowOffsetY = 22 * k;
+  x.drawImage(r, (-r.width * s) / 2, (-r.height * s) / 2, r.width * s, r.height * s);
+  return c;
+}
+
 const ready = new Map<string, HTMLCanvasElement>();
 async function make(lang: KitLang, photos: Record<string, string>, n: number) {
   const s = getComputedStyle(document.documentElement), fonts = { mono: s.getPropertyValue('--font-mono'), stamp: s.getPropertyValue('--font-stamp') };
@@ -124,6 +133,7 @@ async function make(lang: KitLang, photos: Record<string, string>, n: number) {
   const [first, x] = paper(900, 1273), k = 900 / A4[0];
   x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1273);
   all.slice(0, 6).forEach((r, i) => { const [a, b] = spot(i), [w, h] = size(r); x.drawImage(flat(r), (a + (WIDE - w) / 2) * k, b * k, w * k, h * k); });
-  return { pdf: await pdf.saveAsBase64(), page: jpeg(first, .8), cover: jpeg(cover(lang, all, fonts, 1000, 1500, n), .84), wide: jpeg(cover(lang, all, fonts, 1200, 630, n), .84) };
+  const ids = prints(lang).map((p) => p.id), locks = Object.fromEntries(Object.entries(LOCKS).flatMap(([id, colour]) => { const r = all[ids.indexOf(id as (typeof ids)[number])]!; return [[`lock-${id}`, jpeg(lock(r, colour, 1080), .82)], [`lock-${id}-small`, jpeg(lock(r, colour, 360), .78)]]; }));
+  return { ...locks, pdf: await pdf.saveAsBase64(), page: jpeg(first, .8), cover: jpeg(cover(lang, all, fonts, 1000, 1500, n), .84), wide: jpeg(cover(lang, all, fonts, 1200, 630, n), .84) };
 }
 Object.assign(window, { make });

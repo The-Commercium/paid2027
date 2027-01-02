@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isLang, LANGS, MOST, NAME, seal, tidy, unseal, WISH, type Gift, type Lang } from '@/lib/gift';
 import { SAY } from '@/lib/words';
+import { came, tick } from './count';
 import { APP, bar, keep } from './out';
 import { drawGift, png, type Fonts } from './receipt';
 
@@ -12,7 +13,6 @@ const fonts = (): Fonts => {
 };
 
 // A count without names: see app/api/tick.
-const tick = (event: string, lang: Lang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
 
 // Three wishes out of the list, so that two friends rarely get the same receipt.
 const pick = (l: Lang): string[] => SAY[l].ideas.map((w) => [Math.random(), w] as const).sort((a, b) => a[0] - b[0]).slice(0, MOST).map(([, w]) => w);
@@ -37,7 +37,7 @@ export default function Friend({ opened = false, first }: { opened?: boolean; fi
     const look = () => {
       const g = opened ? unseal(location.hash.slice(1)) : null;
       const l = g?.lang ?? first ?? navigator.languages.map((n) => n.slice(0, 2).toLowerCase()).find(isLang) ?? 'en';
-      setGot(g); setLang(l); setWishes(pick(l)); setRead(true); tick(g ? 'open' : 'make', l); bar(l);
+      setGot(g); setLang(l); setWishes(pick(l)); setRead(true); tick(g ? 'open' : 'make', l); came(l); bar(l);
     };
     look();
     setSheet(Boolean(navigator.share));

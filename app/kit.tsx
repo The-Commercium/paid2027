@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { RTL } from '@/lib/home';
-import { KIT, kitFile, kitPage, kitPages, prints, type KitLang } from '@/lib/kit';
+import { KIT, kitFile, kitPage, kitPages, lockFile, LOCKS, prints, type KitLang } from '@/lib/kit';
 import { Counted, Seen } from './count';
 
 // The page that gives the printable kit away. One address for each language, all of them static.
@@ -11,7 +11,7 @@ export function kitMeta(lang: KitLang): Metadata {
 const called = (l: string) => new Intl.DisplayNames([l], { type: 'language' }).of(l) ?? l;
 
 export default function Kit({ lang }: { lang: KitLang }) {
-  const t = KIT[lang], file = kitFile(lang), till = `${lang === 'en' ? '/' : `/${lang}`}?kit`;
+  const t = KIT[lang], all = prints(lang), file = kitFile(lang), till = `${lang === 'en' ? '/' : `/${lang}`}?kit`;
   return (
     <main className="kit" lang={lang} dir={RTL(lang) ? 'rtl' : undefined}>
       <Seen event="kit" lang={lang} />
@@ -27,8 +27,11 @@ export default function Kit({ lang }: { lang: KitLang }) {
       </section>
       <ol><li>{t.print}</li><li>{t.cut}</li><li>{t.stick}</li></ol>
       <p>{t.use}</p>
+      <h2>{t.locks}</h2>
+      <p className="small">{t.save}</p>
+      <div className="locks">{Object.keys(LOCKS).map((id) => <Counted key={id} event="wall" lang={lang} href={lockFile(lang, id)} target="_blank"><img src={lockFile(lang, id, true)} width={360} height={780} loading="lazy" alt={`${all.find((p) => p.id === id)?.name}, 2027`} /></Counted>)}</div>
       <h2>{t.list}</h2>
-      <ul>{prints(lang).map((p) => <li key={p.id}>{p.name}</li>)}</ul>
+      <ul>{all.map((p) => <li key={p.id}>{p.name}</li>)}</ul>
       <nav>{Object.entries(kitPages).map(([l, path]) => <a key={l} href={path} hrefLang={l} lang={l}>{called(l)}</a>)}</nav>
       <p className="small"><a href={till}>paid2027.com</a> · Commercium Limited · <a href="/terms">Terms and privacy</a></p>
     </main>
