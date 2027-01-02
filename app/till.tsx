@@ -7,7 +7,8 @@ import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish
 import { dither } from '@/lib/print';
 import { social } from '@/lib/social';
 import { GET } from '@/lib/qr';
-import { APP, bar, save } from './out';
+import { TAP, tapPrice, TAPS, type Tap } from '@/lib/tap';
+import { APP, bar, keep, save } from './out';
 import { draw, load, png, wallpaper, type Fonts } from './receipt';
 
 const KEEP = 'paid2027';
@@ -19,7 +20,7 @@ const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${
 
 // A count without names: see app/api/tick.
 const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
-const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/japan.png' };
+const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/wish/japan.png' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
 export type Read = { name?: string | null; price?: number | null; currency?: string | null; store?: string; image?: string | null; error?: string };
@@ -68,7 +69,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   const [said, setSaid] = useState('');
   const [remind, setRemind] = useState(false);
   const [canShare, setCanShare] = useState(false);
-  const slot = useRef<HTMLDivElement>(null);
+  const slot = useRef<HTMLDivElement>(null), mouth = useRef<HTMLDivElement>(null);
   const ready = useRef(false);
 
   const fonts = useCallback((): Fonts => {
@@ -78,7 +79,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   const sample = useMemo(() => ({ ...SAMPLE, name: PAPER[lang].trip }), [lang]);
   const shown = wishes[at] ?? sample;
   const paid = shell ? shell.owned : Boolean(pass);
-  const locked = wishes.length >= 1 && !paid;
+  const locked = !paid && wishes.some((one) => !one.tap); // a receipt from a key gives way to the first one of your own
   const full = wishes.length >= MAX;
 
   useEffect(() => {
@@ -144,20 +145,28 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     } catch { setOpen(true); setNote(t.offline); } finally { setBusy(''); }
   }
 
-  function ring(d: Draft) {
+  function touch(key: Tap) {
+    if (!paid && wishes.length) { more(); return; }
+    const names = TAP[lang], soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    ring({ ...blank(draft.currency), name: key.id === 'japan' ? PAPER[lang].trip : names[`${key.id}Name`], price: String(tapPrice(key.usd, draft.currency)), due: key.due > soon ? key.due : '2027-12-31', picture: `/wish/${key.id}.png` }, true);
+  }
+
+  function ring(d: Draft, tap = false) {
     const amount = readAmount(d.price);
     if (!d.name.trim() || !amount) { setNote(t.short); return; }
     if (d.due <= new Date().toISOString().slice(0, 10)) { setNote(t.past); return; }
-    const w: Wish = { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture };
-    setWishes((all) => { setAt(all.length); return [...all, w]; });
-    setPrinting((n) => n + 1); if (shell) shell.tick(); else tick('print', lang); setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
+    const w: Wish = { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture, ...(tap && { tap }) };
+    setWishes((all) => { const kept = paid ? all : []; setAt(kept.length); return [...kept, w]; });
+    setPrinting((n) => n + 1); if (shell) shell.tick(); else tick(tap ? 'tap' : 'print', lang);
+    mouth.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
   }
 
   function change(patch: Partial<Wish>) { setWishes((all) => all.map((w, i) => (i === at ? { ...w, ...patch } : w))); }
   async function download(kind: 'receipt' | 'wallpaper') {
     const c = await draw(shown, fonts(), 3, new Date(), lang);
-    const blob = await png(kind === 'receipt' ? c : wallpaper(c));
-    if (shell) setSaid(await shell.save(blob, `paid-2027-${kind}.png`)); else save(blob, `paid-2027-${kind}.png`);
+    const picture = kind === 'receipt' ? c : wallpaper(c), name = `paid-2027-${kind}.png`;
+    if (shell) setSaid(await shell.save(await png(picture), name)); else { tick('keep', lang); keep(picture, name, lang); }
   }
   async function share() {
     const blob = await png(await draw(shown, fonts(), 3, new Date(), lang));
@@ -179,6 +188,10 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
       <section className="till">
         <h1>{t.head}</h1>
         <form className="screen" onSubmit={(e) => { e.preventDefault(); read(); }}>
+          {!shell && <fieldset className="six">
+            <legend>{TAP[lang].ask}</legend>
+            {TAPS.map((key) => <button type="button" key={key.id} disabled={full} onClick={() => touch(key)}><img src={`/wish/${key.id}.png`} alt="" width="328" height="172" />{TAP[lang][key.id]}</button>)}
+          </fieldset>}
           <label htmlFor="link">{t.ask}</label>
           <div className="keys">
             <input id="link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="shop.com/that-thing" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} disabled={full} />
@@ -197,7 +210,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
           </form>
         )}
         {!shell && <a href="/for">{t.friend}</a>}
-        <div className="slot" aria-hidden="true" />
+        <div className="slot" aria-hidden="true" ref={mouth} />
       </section>
 
       <section className="paper" key={`${shown.id}-${printing}`}>

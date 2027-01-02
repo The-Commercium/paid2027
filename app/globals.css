@@ -25,6 +25,13 @@ main { display: grid; justify-items: center; }
 .keys input::placeholder { color: rgb(28 38 23 / .62); }
 .keys button { font-family: var(--font-mono); }
 .note { font-size: 16px; min-height: 24px; }
+/* The six keys of the till: one tap prints a receipt. */
+.six { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0 0 14px; border: 0; padding: 0; }
+.six legend { padding: 0 0 8px; font-size: 17px; font-weight: 700; }
+.six button { display: grid; gap: 4px; justify-items: center; padding: 6px 4px 7px; background: rgb(28 38 23 / .1); color: inherit; font: 700 14px/1.2 var(--font-mono), system-ui, sans-serif; }
+.six button:hover:not(:disabled) { background: rgb(28 38 23 / .22); }
+.six img { width: 100%; height: auto; }
+@media (min-width: 600px) { .six { grid-template-columns: repeat(6, minmax(0, 1fr)); } .six button { font-size: 13px; } }
 .by-hand { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .by-hand label, .edit label { min-width: 0; display: grid; gap: 4px; font-size: 14px; }
 .by-hand label:first-child { grid-column: 1 / -1; }
@@ -35,7 +42,7 @@ main { display: grid; justify-items: center; }
 .photo img { height: 64px; width: auto; background: #fbfbf8; }
 .photo.photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .photo:focus-within { outline: 3px solid #1467d6; outline-offset: 3px; }
-.slot { width: min(440px, 100%); height: 18px; border-radius: 9px 9px 0 0; background: #0d0f11; box-shadow: inset 0 5px 8px #000; }
+.slot { scroll-margin-top: 28px; width: min(440px, 100%); height: 18px; border-radius: 9px 9px 0 0; background: #0d0f11; box-shadow: inset 0 5px 8px #000; }
 
 .paper { position: relative; z-index: 1; width: 100%; display: grid; justify-items: center; overflow: hidden; padding-bottom: 34px; min-height: 420px; }
 .paper canvas { display: block; width: min(380px, calc(100vw - 32px)); height: auto; filter: drop-shadow(0 12px 16px rgb(20 24 28 / .28)); }
@@ -77,6 +84,9 @@ progress { width: 100%; height: 14px; appearance: none; border: 0; background: #
 progress::-webkit-progress-bar { background: #dfe2e3; } progress::-webkit-progress-value { background: var(--red); } progress::-moz-progress-bar { background: var(--red); }
 .remind { display: flex; align-items: center; gap: 10px; min-height: 44px; } .remind input { width: 22px; height: 22px; min-height: 0; accent-color: var(--red); }
 .said:empty { display: none; }
+.hold { margin: auto; border: 0; border-radius: 10px; padding: 16px; max-width: min(420px, calc(100vw - 32px)); max-height: 94dvh; display: grid; justify-items: center; gap: 12px; background: #fbfbf8; color: var(--ink); text-align: center; }
+.hold::backdrop { background: rgb(16 19 22 / .82); }
+.hold img { max-width: 100%; max-height: 66dvh; -webkit-touch-callout: default; }
 
 .friend { display: grid; gap: 12px; }
 .friend label, .friend fieldset { display: grid; gap: 4px; min-width: 0; border: 0; padding: 0; }

@@ -8,6 +8,7 @@ export type Wish = {
   due: string; // YYYY-MM-DD
   picture?: string; // the 1-bit print, as a data URL
   saved?: number; // put aside so far, in the same unit as minor
+  tap?: true; // printed with one of the six keys
 };
 
 export const digits = (currency: string): number =>

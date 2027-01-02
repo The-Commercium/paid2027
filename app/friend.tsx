@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isLang, LANGS, MOST, NAME, seal, tidy, unseal, WISH, type Gift, type Lang } from '@/lib/gift';
 import { SAY } from '@/lib/words';
-import { APP, bar, save } from './out';
+import { APP, bar, keep } from './out';
 import { drawGift, png, type Fonts } from './receipt';
 
 const fonts = (): Fonts => {
@@ -73,9 +73,9 @@ export default function Friend({ opened = false, first }: { opened?: boolean; fi
     try { await navigator.clipboard.writeText(line(mine)); tick('sent', lang); setNote(t.copied); } catch { setNote(line(mine)); }
   }
   async function picture() {
-    const blob = await png(await drawGift(shown, fonts(), 3)), file = new File([blob], 'paid-2027-friend.png', { type: 'image/png' });
+    const drawn = await drawGift(shown, fonts(), 3), file = new File([await png(drawn)], 'paid-2027-friend.png', { type: 'image/png' });
     tick('picture', lang);
-    if (sheet && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); } catch { /* the sheet was closed */ } else save(blob, file.name);
+    if (sheet && navigator.canShare?.({ files: [file] })) try { await navigator.share({ files: [file] }); } catch { /* the sheet was closed */ } else keep(drawn, file.name, lang);
   }
   function turn(name: string) { tick(name ? 'back' : 'next', lang); setTo(name); setFrom(got?.to ?? ''); setGot(null); history.replaceState(null, '', '/for'); scrollTo(0, 0); }
   function speak(l: Lang) {

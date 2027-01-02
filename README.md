@@ -6,6 +6,8 @@ Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS 
 
 Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
 
+No link at hand? The till has six keys (home, car, Japan, beach, wedding, laptop). One tap prints that receipt in your language and currency.
+
 Or print one for a friend at https://paid2027.com/for: a name and three things they get in 2027. The link carries the receipt, their till prints it, and then it is their turn. Seven languages.
 
 ## How it works
@@ -15,6 +17,7 @@ Or print one for a friend at https://paid2027.com/for: a name and three things t
 | `app/till.tsx` | The till: the link, the typed form, the receipts |
 | `app/receipt.ts` | Draws the receipt once, on a canvas. The screen, the download, the wallpaper and the print sheets all use that drawing |
 | `app/friend.tsx` | The receipt for a friend: the form, and the page that opens from the link |
+| `lib/tap.ts` | The six keys: their words in 24 languages and a round price per currency |
 | `lib/gift.ts` | Packs a friend's receipt into the link, after the `#`, so it never reaches a server |
 | `lib/words.ts` | Everything the friend's receipt says, in seven languages |
 | `app/pack.ts` | Builds the pack in the browser: PNGs, wallpapers, A4 and US Letter PDFs in one zip |
