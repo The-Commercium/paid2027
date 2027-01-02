@@ -43,7 +43,7 @@ npm test
 npm run dev        # http://localhost:3027
 ```
 
-It runs with no keys: prices then come through Context.dev's small free allowance. To see it read a page, paste our own test shop into the till: `https://paid2027.com/demo/bike.html`. Copy `.env.example` to `.env.local` to set them.
+It runs with no keys: prices then come through Context.dev's small free allowance. To see it read a page, paste our own test shop into the till: `https://paid2027.com/demo/city-bike.html`. Copy `.env.example` to `.env.local` to set them.
 
 ## Deploy
 

@@ -125,6 +125,8 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     return () => { live = false; };
   }, [fonts, lang]);
   useEffect(() => paint(slot, shown), [shown, paint, printing]);
+  // To the slot, once the typed form above it has closed: before that the slot stands lower, and the page would stop past the head of the receipt.
+  useEffect(() => { if (printing) mouth.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, [printing]);
   // Without the pack the next receipt stands half out of its slot: the one just asked for, or else the next key.
   useEffect(() => {
     if (shell || paid || !ready) return;
@@ -172,7 +174,6 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     if (w.tap ? !paid && real : locked) { more(w); return; }
     setWishes((all) => { const kept = paid ? all : []; setAt(kept.length); return [...kept, w]; });
     setPrinting((n) => n + 1); if (shell) shell.tick(); else tick(w.tap ? 'tap' : 'print', lang);
-    mouth.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(w.currency));
   }
 
