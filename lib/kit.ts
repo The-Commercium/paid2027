@@ -26,8 +26,8 @@ export const isKit = (l: unknown): l is KitLang => typeof l === 'string' && Obje
 export const kitPage = (l: KitLang) => (l === 'en' ? '/vision-board-2027' : `/${l}/vision-board-2027`);
 export const kitPages = Object.fromEntries((Object.keys(KIT) as KitLang[]).map((l) => [l === 'zh' ? 'zh-Hant' : l, kitPage(l)]));
 export const kitFile = (l: KitLang) => `/kit/2027-vision-board-kit-${l}.pdf`;
-// Six of the receipts are lock screens too, each on a colour that leaves a white clock readable.
-export const LOCKS = { home: '#b5654a', japan: '#23272b', jar: '#6f8763', drive: '#4f7797', diploma: '#c08a2c', cat: '#85566f' } as const;
+// Twelve of the receipts are lock screens too, each on a colour that leaves a white clock readable. The kit page shows the first six.
+export const LOCKS = { home: '#b5654a', japan: '#23272b', jar: '#6f8763', drive: '#4f7797', diploma: '#c08a2c', cat: '#85566f', rings: '#9c3f4c', badge: '#2f6f73', sea: '#3b5ba5', passport: '#5a4a86', shop: '#7a5230', run: '#46505a' } as const;
 export const lockFile = (l: KitLang, id: string, small = false) => `/kit/2027-vision-board-wallpaper-${id}-${l}${small ? '-small' : ''}.jpg`;
 
 // Six receipts on a page. The name of each picture and the day it is paid.

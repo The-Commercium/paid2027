@@ -3,6 +3,7 @@
 import { concatTransformationMatrix, drawObject, PDFDocument, PDFHexString, PDFName, PDFString, popGraphicsState, pushGraphicsState, type PDFPage } from 'pdf-lib';
 import { drawKit, load, type Fonts } from '@/app/receipt';
 import { KIT, LOCKS, prints, type KitLang } from '@/lib/kit';
+import { MORE } from '@/lib/more';
 import { dither } from '@/lib/print';
 
 // https://paid2027.com/?kit, 25 by 25, one word for each row in base 36
@@ -108,6 +109,36 @@ function lock(r: HTMLCanvasElement, colour: string, w: number): HTMLCanvasElemen
   return c;
 }
 
+// The same lock screen on a phone, with the clock the phone puts there.
+function phone(x: CanvasRenderingContext2D, screen: HTMLCanvasElement, lang: KitLang, mid: number, top: number, w: number, turn: number) {
+  const h = (w * screen.height) / screen.width, k = w / 1080, edge = 30 * k, day = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-TW' : lang === 'ar' ? 'ar-u-nu-latn' : lang, { weekday: 'long', day: 'numeric', month: 'long', calendar: 'gregory' }).format(new Date(2027, 0, 9));
+  x.save(); x.translate(mid, top + h / 2); x.rotate(turn);
+  x.shadowColor = 'rgba(16,18,20,.45)'; x.shadowBlur = 40; x.shadowOffsetY = 20; x.fillStyle = '#0c0e10'; x.beginPath(); x.roundRect(-w / 2 - edge, -h / 2 - edge, w + 2 * edge, h + 2 * edge, 150 * k); x.fill(); x.shadowColor = 'transparent';
+  x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, 124 * k); x.clip(); x.imageSmoothingQuality = 'high'; x.drawImage(screen, -w / 2, -h / 2, w, h);
+  x.fillStyle = '#0c0e10'; x.beginPath(); x.roundRect(-160 * k, -h / 2 + 34 * k, 320 * k, 92 * k, 46 * k); x.fill();
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.direction = lang === 'ar' ? 'rtl' : 'ltr'; x.font = `500 ${52 * k}px -apple-system, "Helvetica Neue", sans-serif`; x.fillText(day, 0, -h / 2 + 268 * k);
+  x.direction = 'ltr'; x.font = `600 ${236 * k}px -apple-system, "Helvetica Neue", sans-serif`; x.fillText('9:41', 0, -h / 2 + 490 * k); x.restore();
+}
+const GROUND = ['#e9dfcf', '#d7e0d0', '#e7d3cb', '#cfdbe4'];
+// A picture of the wallpaper page, or a pin for one wallpaper: the words people search for, the phone, the address.
+function poster(lang: KitLang, screens: HTMLCanvasElement[], fonts: Fonts, W: number, H: number, n: number): HTMLCanvasElement {
+  const [c, x] = paper(W, H), wide = W > H, rtl = lang === 'ar', [name = '', sub = ''] = MORE[lang].wall[0].split(/\s*[:：]\s*/), [a, b, d] = screens;
+  x.fillStyle = GROUND[n % GROUND.length]!; x.fillRect(0, 0, W, H);
+  if (wide) { phone(x, b!, lang, 690, 96, 250, -.1); phone(x, d!, lang, 1060, 96, 250, .1); phone(x, a!, lang, 875, 40, 290, 0); }
+  else if (d) { phone(x, b!, lang, 215, 450, 390, -.11); phone(x, d, lang, 785, 450, 390, .11); phone(x, a!, lang, 500, 384, 446, 0); }
+  else phone(x, a!, lang, 500, 340, 466, 0);
+  const size = wide ? 50 : 70, most = wide ? 470 : W - 110, left = wide ? 46 : 55, plain = /[\u0600-\u9fff\u0e00-\u0e7f\uac00-\ud7af]/.test(name);
+  x.fillStyle = '#1d2023'; x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = wide ? (rtl ? 'right' : 'left') : 'center'; x.font = `700 ${size}px ${fonts.mono}`; x.letterSpacing = plain ? '0px' : `${-size * .04}px`;
+  const at = wide ? (rtl ? left + most : left) : W / 2;
+  let y = wide ? 130 : 110;
+  for (const l of lines(x, name, most)) { x.fillText(l, at, y, most); y += size * 1.12; }
+  x.letterSpacing = '0px'; x.font = `400 ${wide ? 29 : 36}px ${fonts.mono}`;
+  for (const l of lines(x, sub, most)) { x.fillText(l, at, y + 2, most); y += 42; }
+  const band = wide ? 70 : 92;
+  x.fillStyle = '#23272b'; x.fillRect(0, H - band, W, band); x.fillStyle = '#fff'; x.direction = 'ltr'; x.textAlign = 'center'; x.font = `700 ${wide ? 32 : 42}px ${fonts.mono}`; x.fillText('paid2027.com', W / 2, H - band / 2 + 13);
+  return c;
+}
+
 const ready = new Map<string, HTMLCanvasElement>();
 async function make(lang: KitLang, photos: Record<string, string>, n: number) {
   const s = getComputedStyle(document.documentElement), fonts = { mono: s.getPropertyValue('--font-mono'), stamp: s.getPropertyValue('--font-stamp') };
@@ -133,7 +164,9 @@ async function make(lang: KitLang, photos: Record<string, string>, n: number) {
   const [first, x] = paper(900, 1273), k = 900 / A4[0];
   x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1273);
   all.slice(0, 6).forEach((r, i) => { const [a, b] = spot(i), [w, h] = size(r); x.drawImage(flat(r), (a + (WIDE - w) / 2) * k, b * k, w * k, h * k); });
-  const ids = prints(lang).map((p) => p.id), locks = Object.fromEntries(Object.entries(LOCKS).flatMap(([id, colour]) => { const r = all[ids.indexOf(id as (typeof ids)[number])]!; return [[`lock-${id}`, jpeg(lock(r, colour, 1080), .82)], [`lock-${id}-small`, jpeg(lock(r, colour, 360), .78)]]; }));
-  return { ...locks, pdf: await pdf.saveAsBase64(), page: jpeg(first, .8), cover: jpeg(cover(lang, all, fonts, 1000, 1500, n), .84), wide: jpeg(cover(lang, all, fonts, 1200, 630, n), .84) };
+  const ids: string[] = prints(lang).map((p) => p.id), names = Object.keys(LOCKS) as (keyof typeof LOCKS)[], of = (id: keyof typeof LOCKS, w: number) => lock(all[ids.indexOf(id)]!, LOCKS[id], w);
+  const locks = Object.fromEntries(names.flatMap((id) => [[`lock-${id}`, jpeg(of(id, 1080), .82)], [`lock-${id}-small`, jpeg(of(id, 360), .8)], [`pin-${id}`, jpeg(poster(lang, [of(id, 720)], fonts, 1000, 1500, n + names.indexOf(id)), .84)]]));
+  const three = (['home', 'jar', 'japan'] as const).map((id) => of(id, 720));
+  return { ...locks, wall: jpeg(poster(lang, three, fonts, 1000, 1500, n), .84), 'wall-wide': jpeg(poster(lang, three, fonts, 1200, 630, n), .84), pdf: await pdf.saveAsBase64(), page: jpeg(first, .8), cover: jpeg(cover(lang, all, fonts, 1000, 1500, n), .84), wide: jpeg(cover(lang, all, fonts, 1200, 630, n), .84) };
 }
 Object.assign(window, { make });
