@@ -19,7 +19,8 @@ const MONEY: Record<string, string> = { GB: 'GBP', TR: 'TRY', CA: 'CAD', AU: 'AU
 const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
 
 // A count without names: see app/api/tick.
-const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}`); } catch { /* counting is optional */ } };
+const AD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('ad') ? ' ad' : ''; // one of our own advertisements brought this visit
+const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}${AD}`); } catch { /* counting is optional */ } };
 const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/wish/japan.png' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
@@ -64,13 +65,14 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   const [note, setNote] = useState('');
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [at, setAt] = useState(0);
+  const [want, setWant] = useState<Wish | null>(null); // the receipt that waits for the pack
   const [pass, setPass] = useState<string | null>(null);
   const [printing, setPrinting] = useState(0);
   const [said, setSaid] = useState('');
   const [remind, setRemind] = useState(false);
   const [canShare, setCanShare] = useState(false);
-  const slot = useRef<HTMLDivElement>(null), mouth = useRef<HTMLDivElement>(null);
-  const ready = useRef(false);
+  const slot = useRef<HTMLDivElement>(null), mouth = useRef<HTMLDivElement>(null), half = useRef<HTMLDivElement>(null);
+  const once = useRef(false), [ready, setReady] = useState(false); // nothing is stored before the old state has been read
 
   const fonts = useCallback((): Fonts => {
     const s = getComputedStyle(document.documentElement);
@@ -80,9 +82,11 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
   const shown = wishes[at] ?? sample;
   const paid = shell ? shell.owned : Boolean(pass);
   const locked = !paid && wishes.some((one) => !one.tap); // a receipt from a key gives way to the first one of your own
-  const full = wishes.length >= MAX;
+  const full = wishes.length >= MAX, real = wishes.length > 0;
 
   useEffect(() => {
+    if (once.current) return;
+    once.current = true;
     let before: string[] = []; try { before = [sessionStorage.lang ?? '']; } catch { /* private window */ } // the language in which the pack was bought
     const l = first ?? (shell ? 'en' : homeLang([...before, ...navigator.languages]));
     setLang(l);
@@ -91,34 +95,42 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     const guess = MONEY[region] ?? (/^(DE|FR|IT|ES|NL|IE|AT|BE|PT|FI|GR)$/.test(region) ? 'EUR' : 'USD');
     setPrice(cardPrice(guess));
     setDraft(blank(guess));
+    let waited: Wish | null = null;
     try {
-      const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
+      const k = JSON.parse(localStorage.getItem(KEEP) ?? '{}'); waited = k.want ?? null;
       if (Array.isArray(k.wishes)) { setWishes(k.wishes); setAt(Math.max(0, k.wishes.length - 1)); }
       if (k.remind) setRemind(true);
       if (k.pass && !shell) setPass(k.pass);
     } catch { /* a broken store starts empty */ }
     const bought = shell ? null : ticket(location.search);
-    if (bought) { history.replaceState(null, '', location.pathname); setPass(bought); setNote(PACK[l].paid); tick('ticket', l); }
+    if (bought) { history.replaceState(null, '', location.pathname); setPass(bought); setNote(PACK[l].paid); tick('ticket', l); if (waited) { setWishes((all) => { setAt(all.length); return [...all, waited!]; }); setPrinting(1); } } else if (waited) setWant(waited);
     setCard(!shell && Boolean(CARD.link) && !isApple(navigator.userAgent, navigator.maxTouchPoints));
     try { setCanShare(Boolean(navigator.canShare?.({ files: [new File([''], 'r.png', { type: 'image/png' })] }))); } catch { /* no share sheet here */ }
-    ready.current = true;
+    setReady(true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ready.current) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass, remind })); } catch { /* private window */ } }, [wishes, pass, remind]);
+  useEffect(() => { if (ready) try { localStorage.setItem(KEEP, JSON.stringify({ wishes, pass, remind, want: pass ? null : want })); } catch { /* private window */ } }, [wishes, pass, remind, want, ready]);
 
-  useEffect(() => {
+  const paint = useCallback((box: React.RefObject<HTMLDivElement | null>, wish: Wish) => {
     let live = true;
     document.fonts.ready.then(async () => {
       const f = fonts();
       await Promise.all([document.fonts.load(`700 20px ${f.mono}`), document.fonts.load(`400 20px ${f.mono}`), document.fonts.load(`400 40px ${f.stamp}`)]);
-      const c = await draw(shown, f, Math.min(3, Math.ceil(devicePixelRatio || 1) + 1), new Date(), lang);
-      if (!live || !slot.current) return;
+      const c = await draw(wish, f, Math.min(3, Math.ceil(devicePixelRatio || 1) + 1), new Date(), lang);
+      if (!live || !box.current) return;
       c.setAttribute('role', 'img');
-      const p = plan(shown.minor, weeksUntil(shown.due, new Date()));
-      c.setAttribute('aria-label', `Receipt dated ${shown.due}. ${shown.name}. Total ${money(shown.minor, shown.currency)}, paid. ${money(p.weekly, shown.currency)} a week.`);
-      slot.current.replaceChildren(c);
+      const p = plan(wish.minor, weeksUntil(wish.due, new Date()));
+      c.setAttribute('aria-label', `Receipt dated ${wish.due}. ${wish.name}. Total ${money(wish.minor, wish.currency)}, paid. ${money(p.weekly, wish.currency)} a week.`);
+      box.current.replaceChildren(c);
     });
     return () => { live = false; };
-  }, [shown, fonts, printing, lang]);
+  }, [fonts, lang]);
+  useEffect(() => paint(slot, shown), [shown, paint, printing]);
+  // Without the pack the next receipt stands half out of its slot: the one just asked for, or else the next key.
+  useEffect(() => {
+    if (shell || paid || !ready) return;
+    const next = want ?? check(key(TAPS.find((k) => !wishes.some((one) => one.picture === `/wish/${k.id}.png`)) ?? TAPS[0]), true);
+    if (next) return paint(half, next);
+  }, [want, wishes, paid, ready, paint, draft.currency]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Your own photo never leaves the browser. It may be a portrait.
   async function own(input: HTMLInputElement, use: (picture: string) => void) {
@@ -127,10 +139,9 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     const url = URL.createObjectURL(file);
     try { use(await toPrint(url, 437)); setNote(''); } catch { setNote('This browser cannot read that picture. Try a JPEG or a PNG.'); } finally { URL.revokeObjectURL(url); input.value = ''; }
   }
-  function more() { document.getElementById('pack')?.scrollIntoView({ behavior: 'smooth' }); if (!shell) tick('lock', lang); }
+  function more(w: Wish) { setWant(w); setNote(''); (half.current ?? document.getElementById('pack'))?.scrollIntoView({ behavior: 'smooth' }); if (!shell) tick('lock', lang); }
   async function read() {
     if (busy) return;
-    if (locked) { more(); return; }
     if (!link.trim()) { setOpen(true); setNote(t.needBoth); return; }
     setBusy('read'); setNote('');
     try {
@@ -139,27 +150,30 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
       const picture = draft.own ? draft.picture : f.image ? await toPrint(f.image).catch(() => undefined) : undefined;
       const next: Draft = { ...draft, name: f.name ?? '', price: f.price ? String(f.price) : '', currency, store: f.store ?? '', picture };
       setDraft(next);
-      if (f.name && f.price) { ring(next); return; }
+      if (f.name && f.price) { ring(check(next)); return; }
       setOpen(true);
       setNote((lang === 'en' && f.error) || (f.name ? t.noPrice : t.noShop));
     } catch { setOpen(true); setNote(t.offline); } finally { setBusy(''); }
   }
 
-  function touch(key: Tap) {
-    if (!paid && wishes.length) { more(); return; }
+  function key(k: Tap): Draft {
     const names = TAP[lang], soon = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-    ring({ ...blank(draft.currency), name: key.id === 'japan' ? PAPER[lang].trip : names[`${key.id}Name`], price: String(tapPrice(key.usd, draft.currency)), due: key.due > soon ? key.due : '2027-12-31', picture: `/wish/${key.id}.png` }, true);
+    return { ...blank(draft.currency), name: k.id === 'japan' ? PAPER[lang].trip : names[`${k.id}Name`], price: String(tapPrice(k.usd, draft.currency)), due: k.due > soon ? k.due : '2027-12-31', picture: `/wish/${k.id}.png` };
+  }
+  function check(d: Draft, tap = false): Wish | null {
+    const amount = readAmount(d.price);
+    if (!d.name.trim() || !amount) { setNote(t.short); return null; }
+    if (d.due <= new Date().toISOString().slice(0, 10)) { setNote(t.past); return null; }
+    return { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture, ...(tap && { tap }) };
   }
 
-  function ring(d: Draft, tap = false) {
-    const amount = readAmount(d.price);
-    if (!d.name.trim() || !amount) { setNote(t.short); return; }
-    if (d.due <= new Date().toISOString().slice(0, 10)) { setNote(t.past); return; }
-    const w: Wish = { id: crypto.randomUUID(), name: d.name.trim().slice(0, 140), store: d.store, minor: toMinor(amount, d.currency), currency: d.currency, due: d.due, picture: d.picture, ...(tap && { tap }) };
+  function ring(w: Wish | null) {
+    if (!w) return;
+    if (w.tap ? !paid && real : locked) { more(w); return; }
     setWishes((all) => { const kept = paid ? all : []; setAt(kept.length); return [...kept, w]; });
-    setPrinting((n) => n + 1); if (shell) shell.tick(); else tick(tap ? 'tap' : 'print', lang);
+    setPrinting((n) => n + 1); if (shell) shell.tick(); else tick(w.tap ? 'tap' : 'print', lang);
     mouth.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(d.currency));
+    setSaid(''); setOpen(false); setLink(''); setNote(''); setDraft(blank(w.currency));
   }
 
   function change(patch: Partial<Wish>) { setWishes((all) => all.map((w, i) => (i === at ? { ...w, ...patch } : w))); }
@@ -180,7 +194,6 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
     setBusy('pay'); setNote('');
     try { setNote(await shell![what]()); } catch { setNote('The App Store did not answer. Nothing was charged.'); } finally { setBusy(''); }
   }
-  const real = wishes.length > 0;
   const aside = Math.min(shown.saved ?? 0, shown.minor);
   const step = Math.min(plan(shown.minor, weeksUntil(shown.due, new Date())).weekly, shown.minor - aside);
   return (
@@ -190,7 +203,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
         <form className="screen" onSubmit={(e) => { e.preventDefault(); read(); }}>
           {!shell && <fieldset className="six">
             <legend>{TAP[lang].ask}</legend>
-            {TAPS.map((key) => <button type="button" key={key.id} disabled={full} onClick={() => touch(key)}><img src={`/wish/${key.id}.png`} alt="" width="328" height="172" />{TAP[lang][key.id]}</button>)}
+            {TAPS.map((k) => <button type="button" key={k.id} disabled={full} onClick={() => ring(check(key(k), true))}><img src={`/wish/${k.id}.png`} alt="" width="328" height="172" />{TAP[lang][k.id]}</button>)}
           </fieldset>}
           <label htmlFor="link">{t.ask}</label>
           <div className="keys">
@@ -200,7 +213,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
           <p className="note" role="status">{busy === 'read' ? t.opening : full ? w.roll : note ? `${note} ` : `${t.none} `}{(!note || note === w.paid) && !busy && !full && <button type="button" className="text" onClick={() => setOpen(true)}>{t.type}</button>}</p>
         </form>
         {open && (
-          <form className="by-hand" onSubmit={(e) => { e.preventDefault(); if (locked) more(); else ring(draft); }}>
+          <form className="by-hand" onSubmit={(e) => { e.preventDefault(); ring(check(draft)); }}>
             <label>{t.what}<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={140} autoFocus /></label>
             <label>{t.price}<input value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} inputMode="decimal" /></label>
             <label>{t.currency}<select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })}>{[...new Set([draft.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -243,6 +256,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
         ) : <p>{t.sample}</p>}
       </section>
 
+      {!paid && !shell && <div className="half" key={want?.id ?? 'next'} ref={half} />}
       <section className="pack" id="pack">
         {paid ? (
           <>
@@ -254,14 +268,14 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
         ) : !shell ? (
           <>
             <h2>{card ? w.open : t.free}</h2>
+            {card ? <a className="store" href={cardLink(lang)} onClick={() => { tick('card', lang); try { sessionStorage.lang = lang; } catch { /* private window */ } }}><span>{w.pay} · <bdi>{price}</bdi></span></a>
+              : <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>}
+            <p>{card ? w.once : t.once}</p>
             <ul>
               <li>{t.every}</li>
               <li>{t.each}</li>
               <li>{t.sheets}</li>
             </ul>
-            {card ? <a className="store" href={cardLink(lang)} onClick={() => { tick('card', lang); try { sessionStorage.lang = lang; } catch { /* private window */ } }}><span>{w.pay} · <bdi>{price}</bdi></span></a>
-              : <a className="store" href={APP(lang === 'en' ? 'web-pack' : `web-${lang}`)} onClick={() => tick('app', lang)}>{t.get}</a>}
-            <p>{card ? w.once : t.once}</p>
             <figure className="scan"><svg viewBox="-2 -2 29 29" aria-hidden="true"><path d={CODE} /></svg><figcaption>{t.scan}</figcaption></figure>
           </>
         ) : (

@@ -6,7 +6,7 @@ Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS 
 
 Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
 
-No link at hand? The till has six keys (home, car, Japan, beach, wedding, laptop). One tap prints that receipt in your language and currency.
+No link at hand? The till has six keys (home, car, Japan, beach, wedding, laptop). One tap prints that receipt in your language and currency. The second one stands half out of its slot until you open the pack, and it prints by itself after the payment.
 
 Or print one for a friend at https://paid2027.com/for: a name and three things they get in 2027. The link carries the receipt, their till prints it, and then it is their turn. Seven languages.
 
