@@ -2,7 +2,7 @@
 
 Print the receipt before you can afford it. Live at https://paid2027.com and https://paid2027.amplify.app.
 
-Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS Amplify skill.
+Built with Claude Code for the AWS Amplify Your Ideas competition, with the AWS Amplify skill. [How the skill was used](docs/agent-toolkit.md).
 
 Paste a link to something you want: a course, a bike, two weeks in Japan. Paid 2027 finds the real price and prints a till receipt for it, dated 2027 and stamped PAID, with the amount to put aside each week to make it true.
 
@@ -43,7 +43,7 @@ npm test
 npm run dev        # http://localhost:3027
 ```
 
-It runs with no keys: prices then come through Context.dev's small free allowance, and the pack shows as not on sale. Copy `.env.example` to `.env.local` to set them.
+It runs with no keys: prices then come through Context.dev's small free allowance. To see it read a page, paste our own test shop into the till: `https://paid2027.com/demo/bike.html`. Copy `.env.example` to `.env.local` to set them.
 
 ## Deploy
 
