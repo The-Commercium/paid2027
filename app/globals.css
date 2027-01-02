@@ -122,3 +122,9 @@ progress::-webkit-progress-bar { background: #dfe2e3; } progress::-webkit-progre
 main:not([lang=en]) .screen { font-family: var(--font-mono), system-ui, sans-serif; } main:not([lang=en]) .screen label { font-size: 16px; }
 main:is([lang=ja], [lang=ko], [lang|=zh], [lang=th], [lang=hi], [lang=bn], [lang=ar], [lang=ur], [lang=uk], [lang=el]) :is(h1, h2) { letter-spacing: 0; line-height: 1.3; word-break: auto-phrase; }
 main:is([lang=uk], [lang=el]) .till h1 { font-size: clamp(24px, 4.8vw, 40px); }
+
+/* A mother's receipt: the paper first, the lines to change under it. */
+.till .lead { text-align: center; max-width: 42ch; } .till > .share { width: min(360px, 100%); min-height: 54px; font-size: 18px; }
+.mum { min-height: 720px; } .pack > p { text-align: center; max-width: 42ch; }
+.own { text-align: start; padding-bottom: 18px; } .own span { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; } .own span input:last-child { text-align: center; padding: 0 4px; }
+.langs { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }

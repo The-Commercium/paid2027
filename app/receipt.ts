@@ -1,6 +1,7 @@
 // The receipt is drawn once, on a canvas. The screen, the download, the wallpaper and the print sheet all use this drawing.
 import type { Gift } from '@/lib/gift';
 import type { HomeLang } from '@/lib/home';
+import { mumShort, MUM, times } from '@/lib/mum';
 import { PAPER } from '@/lib/paper';
 import { local, money, plan, weeksUntil, type Wish } from '@/lib/plan';
 import { random, seed, wrap } from '@/lib/print';
@@ -119,6 +120,25 @@ export async function drawGift(g: Gift, fonts: Fonts, scale: number): Promise<HT
   return press(lines, fonts, scale, rnd, '2027');
 }
 
+// The receipt of a mother: her lines, how often, and nothing to pay. The stamp has its own words.
+export type MumPaper = { lang: HomeLang; title: string; lines: string[]; often: number[]; thanks: string };
+export async function drawMum(m: MumPaper, fonts: Fonts, scale: number): Promise<HTMLCanvasElement> {
+  const t = MUM[m.lang], up = (s: string) => s.toLocaleUpperCase(m.lang), rtl = m.lang === 'ar' || m.lang === 'ur';
+  const text = [m.title, t.under, ...m.lines, t.total, m.thanks, t.zero, ...t.stamp].map(up).join('') + t.zero;
+  await Promise.all([document.fonts.load(`700 20px ${fonts.mono}`, text), document.fonts.load(`400 20px ${fonts.mono}`, text), document.fonts.load(`400 40px ${fonts.stamp}`)]);
+  const rnd = random(seed([m.title, ...m.lines].join('|'))), { lines, add, row, mid, rule } = roll(fonts, rnd, rtl);
+  add(24); mid(up(m.title), 38, '700', 1); mid(t.under, 15); add(4);
+  rule();
+  m.lines.forEach((l, i) => { if (!l) return; row(up(l), '', 20, '700'); row(times(m.often[i] ?? 1, t.mark) + (rtl ? ' ×' : ' x'), t.zero, 19); add(7); });
+  rule();
+  row(t.total, t.zero, 29, '700');
+  rule();
+  if (m.thanks) mid(up(m.thanks), 16, '700');
+  mid(mumShort(m.lang), 15);
+  add(152); // room for the stamp
+  return press(lines, fonts, scale, rnd, null, false, wordStamp(fonts, t.stamp, rnd));
+}
+
 // A receipt of the printable kit: one wish, one picture, no price. Without a wish it stays blank, to be filled in by hand.
 export async function drawKit(wish: { name: string; due: string; picture: HTMLCanvasElement } | null, lang: HomeLang, w: { done: string; none: string }, fonts: Fonts, scale: number): Promise<HTMLCanvasElement> {
   const t = PAPER[lang], name = (wish?.name ?? '').toLocaleUpperCase(lang), flip = lang === 'ar';
@@ -149,7 +169,7 @@ export async function drawKit(wish: { name: string; due: string; picture: HTMLCa
   return press(lines, fonts, scale, rnd, '2027', true);
 }
 
-function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => number, year: string | null, clean = false): HTMLCanvasElement {
+function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => number, year: string | null, clean = false, mark?: HTMLCanvasElement): HTMLCanvasElement {
   const H = Math.ceil(lines.reduce((s, [h]) => s + h, 0));
   const canvas = document.createElement('canvas');
   canvas.width = W * scale; canvas.height = H * scale;
@@ -168,6 +188,7 @@ function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => 
   for (let b = 0; b < H && !clean; b += 3 + rnd() * 9) { c.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.17})`; c.fillRect(0, b, W, 1 + rnd() * 2); }
   c.globalCompositeOperation = 'multiply';
   if (year) c.drawImage(stamp(fonts, year, rnd), W / 2 - 112, H - 158, 238, 150);
+  if (mark) c.drawImage(mark, W / 2 - 165, H - 158, 330, 158.4);
   return canvas;
 }
 
@@ -183,6 +204,23 @@ function stamp(fonts: Fonts, year: string, rnd: () => number): HTMLCanvasElement
   c.font = `400 54px ${fonts.stamp}`; c.letterSpacing = '26px'; c.fillText(year, 13, 92);
   c.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 900; i++) { c.globalAlpha = 0.25 + rnd() * 0.7; c.beginPath(); c.arc(-320 + rnd() * 640, -160 + rnd() * 320, 0.6 + rnd() * 3.4, 0, 7); c.fill(); }
+  return s;
+}
+
+// The red stamp with one or two words of its own. The stencil letters exist for plain Latin; the other scripts use the printer's letters.
+function wordStamp(fonts: Fonts, words: string[], rnd: () => number): HTMLCanvasElement {
+  const s = document.createElement('canvas'); s.width = 1000; s.height = 480;
+  const c = s.getContext('2d')!, plain = /^[A-Z ÖÃÇ]+$/.test(words.join('')), font = (z: number) => `${plain ? 400 : 700} ${z}px ${plain ? fonts.stamp : fonts.mono}`;
+  c.translate(500, 240); c.rotate(-0.1); c.globalAlpha = 0.9; c.strokeStyle = c.fillStyle = RED; c.textAlign = 'center'; c.textBaseline = 'middle';
+  let z = words.length > 1 ? 128 : 170; c.font = font(z);
+  const wide = () => Math.max(...words.map((w) => c.measureText(w).width)); let w = wide();
+  if (w > 800) { z *= 800 / w; c.font = font(z); w = wide(); }
+  const h = z * 1.08 * words.length + 70;
+  c.lineWidth = 15; c.beginPath(); c.roundRect(-w / 2 - 50, -h / 2, w + 100, h, 26); c.stroke();
+  c.lineWidth = 5; c.beginPath(); c.roundRect(-w / 2 - 28, -h / 2 + 22, w + 56, h - 44, 14); c.stroke();
+  words.forEach((t, i) => { const m = c.measureText(t); c.fillText(t, 0, (i - (words.length - 1) / 2) * z * 1.08 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); });
+  c.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 1100; i++) { c.globalAlpha = 0.25 + rnd() * 0.7; c.beginPath(); c.arc(-440 + rnd() * 880, -170 + rnd() * 340, 0.6 + rnd() * 3.4, 0, 7); c.fill(); }
   return s;
 }
 
