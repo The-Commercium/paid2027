@@ -11,8 +11,9 @@ export type Wish = {
   tap?: true; // printed with one of the six keys
 };
 
+// Shops in Taiwan and Indonesia do not print cents, whatever the standard says.
 export const digits = (currency: string): number =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  currency === 'TWD' || currency === 'IDR' ? 0 : new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
 
 export const toMinor = (amount: number, currency: string): number => Math.round(amount * 10 ** digits(currency));
 

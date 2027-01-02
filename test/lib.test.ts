@@ -22,6 +22,7 @@ test('weeks are counted from today and never fall below one', () => {
 });
 test('money follows the currency', () => {
   assert.equal(money(129_900, 'GBP'), '£1,299.00');
+  assert.equal(money(toMinor(120_000, 'TWD'), 'TWD', 'zh'), '$120,000');
   assert.equal(digits('JPY'), 0);
   assert.equal(toMinor(19.99, 'USD'), 1999);
   assert.equal(toMinor(48_000, 'JPY'), 48_000);
