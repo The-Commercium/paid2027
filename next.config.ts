@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { KIT, kitPage, type KitLang } from './lib/kit';
+import { KIT, kitPage, type KitLang } from './lib/kit.ts';
 
 const headers = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
