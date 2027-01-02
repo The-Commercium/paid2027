@@ -20,6 +20,7 @@ Or print one for a friend at https://paid2027.com/for: a name and three things t
 | `lib/tap.ts` | The six keys: their words in 24 languages and a round price per currency |
 | `lib/gift.ts` | Packs a friend's receipt into the link, after the `#`, so it never reaches a server |
 | `lib/words.ts` | Everything the friend's receipt says, in seven languages |
+| `app/kit.tsx`, `lib/kit.ts` | The free vision board kit at https://paid2027.com/kit: 24 receipts that are already paid, as one PDF in each of 15 languages. `scripts/kit` makes the files |
 | `app/pack.ts` | Builds the pack in the browser: PNGs, wallpapers, A4 and US Letter PDFs in one zip |
 | `app/api/price` | Opens the page with [Context.dev](https://context.dev) and returns name, price, currency and picture |
 | `app/api/image` | Passes a product picture through, only for addresses this server signed |

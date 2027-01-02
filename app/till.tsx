@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CARD, cardLink, cardPrice, isApple, PACK, ticket } from '@/lib/card';
 import { HOME, homeLang, RTL, type HomeLang } from '@/lib/home';
+import { KIT_NAME } from '@/lib/kitname';
 import { PAPER } from '@/lib/paper';
 import { digits, money, plan, readAmount, toMinor, totals, weeksUntil, type Wish } from '@/lib/plan';
 import { dither } from '@/lib/print';
@@ -19,8 +20,8 @@ const MONEY: Record<string, string> = { GB: 'GBP', TR: 'TRY', CA: 'CAD', AU: 'AU
 const CODE = GET.map((row, y) => [...row].map((on, x) => (on === '1' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
 
 // A count without names: see app/api/tick.
-const AD = typeof location !== 'undefined' && new URLSearchParams(location.search).has('ad') ? ' ad' : ''; // one of our own advertisements brought this visit
-const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}${AD}`); } catch { /* counting is optional */ } };
+const BY = typeof location === 'undefined' ? '' : ['ad', 'kit'].filter((w) => new URLSearchParams(location.search).has(w)).slice(0, 1).map((w) => ` ${w}`).join(''); // one of our own advertisements or the printable kit brought this visit
+const tick = (event: string, lang: HomeLang) => { try { navigator.sendBeacon('/api/tick', `${event} ${lang}${BY}`); } catch { /* counting is optional */ } };
 const SAMPLE: Wish = { id: 'sample', name: '', store: '', minor: 380_000, currency: 'USD', due: '2027-10-04', picture: '/wish/japan.png' };
 
 // What the phone app does for itself: the App Store, Photos, the share sheet, reminders, and opening the shop's page.
@@ -295,7 +296,7 @@ export default function Till({ shell, first }: { shell?: Shell; first?: HomeLang
           </>
         )}
       </section>
-      <footer><p>{shell ? 'Your receipts stay on this phone.' : t.stay} {w.prices}</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>{w.terms}</a>{!shell && <p>{social.map(([name, url], i) => <span key={name}>{i > 0 && ' · '}<a href={url}>{name}</a></span>)}</p>}</footer>
+      <footer><p>{shell ? 'Your receipts stay on this phone.' : t.stay} {w.prices}</p><a href={shell?.legal ?? '/terms'} target={shell && '_blank'}>{w.terms}</a>{!shell && KIT_NAME[lang] && <a href={`${lang === 'en' ? '' : `/${lang}`}/vision-board-2027`}>{KIT_NAME[lang]}</a>}{!shell && <p>{social.map(([name, url], i) => <span key={name}>{i > 0 && ' · '}<a href={url}>{name}</a></span>)}</p>}</footer>
     </main>
   );
 }

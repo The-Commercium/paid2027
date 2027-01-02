@@ -119,7 +119,37 @@ export async function drawGift(g: Gift, fonts: Fonts, scale: number): Promise<HT
   return press(lines, fonts, scale, rnd, '2027');
 }
 
-function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => number, year: string | null): HTMLCanvasElement {
+// A receipt of the printable kit: one wish, one picture, no price. Without a wish it stays blank, to be filled in by hand.
+export async function drawKit(wish: { name: string; due: string; picture: HTMLCanvasElement } | null, lang: HomeLang, w: { done: string; none: string }, fonts: Fonts, scale: number): Promise<HTMLCanvasElement> {
+  const t = PAPER[lang], name = (wish?.name ?? '').toLocaleUpperCase(lang), flip = lang === 'ar';
+  const text = Object.values(t).join('') + w.done + w.none + name;
+  await Promise.all([document.fonts.load(`700 20px ${fonts.mono}`, text), document.fonts.load(`400 20px ${fonts.mono}`, text), document.fonts.load(`400 40px ${fonts.stamp}`)]);
+  const n = seed(wish ? wish.name + wish.due : lang), rnd = random(n);
+  const { lines, add, row, mid, rule, bars, head } = roll(fonts, rnd, flip);
+  const room = W - PAD * 2, high = wish ? (room * wish.picture.height) / wish.picture.width : 184;
+  head(t.under, t.plan);
+  if (wish) row(day(wish.due, lang), `${String(9 + (n % 11)).padStart(2, '0')}:${String((n >>> 8) % 60).padStart(2, '0')}`); else row('___ / ___ / 2027');
+  row(t.number, serial(n));
+  rule();
+  add(high + 12, (c, y) => {
+    c.save();
+    if (wish) { c.imageSmoothingEnabled = false; c.drawImage(wish.picture, PAD, y + 4, room, high); } else { c.setLineDash([6, 6]); c.strokeStyle = '#9aa0a4'; c.strokeRect(PAD, y + 4, room, high); }
+    c.restore();
+  });
+  if (wish) for (const l of wrap(name, BOLD_COLS, 3)) row(l, '', 18, '700');
+  else for (let i = 0; i < 2; i++) add(38, (c, y) => c.fillRect(PAD, y + 34, room, 1.4));
+  rule();
+  row(t.total, w.done, 27, '700');
+  row(t.owed, w.none);
+  rule();
+  bars();
+  mid(t.bye, 15);
+  mid(SITE, 15);
+  add(148); // room for the stamp
+  return press(lines, fonts, scale, rnd, '2027', true);
+}
+
+function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => number, year: string | null, clean = false): HTMLCanvasElement {
   const H = Math.ceil(lines.reduce((s, [h]) => s + h, 0));
   const canvas = document.createElement('canvas');
   canvas.width = W * scale; canvas.height = H * scale;
@@ -133,9 +163,9 @@ function press(lines: [number, Line][], fonts: Fonts, scale: number, rnd: () => 
   c.fillStyle = INK; c.textBaseline = 'alphabetic';
   let y = 0;
   for (const [h, f] of lines) { c.fillStyle = INK; f(c, y); y += h; }
-  // A tired print head: faint bands across the paper.
+  // A tired print head: faint bands across the paper. A real printer adds its own.
   c.globalCompositeOperation = 'screen';
-  for (let b = 0; b < H; b += 3 + rnd() * 9) { c.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.17})`; c.fillRect(0, b, W, 1 + rnd() * 2); }
+  for (let b = 0; b < H && !clean; b += 3 + rnd() * 9) { c.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.17})`; c.fillRect(0, b, W, 1 + rnd() * 2); }
   c.globalCompositeOperation = 'multiply';
   if (year) c.drawImage(stamp(fonts, year, rnd), W / 2 - 112, H - 158, 238, 150);
   return canvas;
